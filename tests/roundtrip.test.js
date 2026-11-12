@@ -1,0 +1,78 @@
+// Round trips through every mode with the message shapes users actually send.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import './helpers/browser-env.js';
+import { activateHardwareKey, makeWizard, generateWizardKeys, createShareString, openShareString } from './helpers/harness.js';
+import { CryptoModule } from '../js/modules/crypto.js';
+import { KeyExchangeModule } from '../js/modules/keyexchange.js';
+import { HardwareKeyModule } from '../js/modules/hardwarekey.js';
+import { WizardModule } from '../js/modules/wizard.js';
+
+const modules = { KeyExchangeModule, HardwareKeyModule, WizardModule };
+
+// The app limits messages to 500 UTF-16 units (String.length), so build to that.
+const fill = unit => unit.repeat(Math.ceil(500 / unit.length)).slice(0, 500);
+const MESSAGES = {
+    '1 character': 'a',
+    '500 characters': fill('The quick brown fox jumps over the lazy dog. '),
+    'emoji': '🔐🧱 secure 👍🏽 family: 👨‍👩‍👧‍👦 flag: 🇺🇸',
+    '500 units of emoji': fill('🔐🧱'),
+    'Cyrillic': 'Съешь же ещё этих мягких французских булок, да выпей чаю.',
+    '500 Cyrillic characters': fill('Съешь же ещё этих мягких французских булок. '),
+    'CJK': '敏捷的棕色狐狸跳过懒狗。素早い茶色の狐が怠け者の犬を飛び越える。',
+    '500 CJK characters': fill('敏捷的棕色狐狸跳过懒狗。素早い茶色の狐。'),
+};
+
+for (const [label, message] of Object.entries(MESSAGES)) {
+    test(`Standard mode round trip: ${label}`, async () => {
+        const ciphertext = await CryptoModule.encrypt('Round-trip key 1', 'round-trip-salt', message, false);
+        assert.equal(await CryptoModule.decrypt('Round-trip key 1', 'round-trip-salt', ciphertext, false), message);
+    });
+
+    test(`Simple mode round trip: ${label}`, async () => {
+        const ciphertext = await CryptoModule.encrypt('Round-trip key 2', '', message, true);
+        assert.equal(await CryptoModule.decrypt('Round-trip key 2', '', ciphertext, true), message);
+    });
+}
+
+test('HKPM round trips, both directions', async t => {
+    const alice = await activateHardwareKey(modules, crypto.getRandomValues(new Uint8Array(32)));
+    const bob = await activateHardwareKey(modules, crypto.getRandomValues(new Uint8Array(32)));
+    const alicePublic = await alice.getPublicKey();
+    const bobPublic = await bob.getPublicKey();
+
+    for (const [label, message] of Object.entries(MESSAGES)) {
+        await t.test(label, async () => {
+            const toBob = await alice.encryptMessage(bobPublic, message);
+            assert.deepEqual(await bob.decryptMessage(toBob), { plaintext: message, senderPublicKey: alicePublic });
+
+            const toAlice = await bob.encryptMessage(alicePublic, message);
+            assert.deepEqual(await alice.decryptMessage(toAlice), { plaintext: message, senderPublicKey: bobPublic });
+        });
+    }
+});
+
+test('Key Exchange round trip: shared credentials then every message', async t => {
+    const senderKeys = await generateWizardKeys(modules);
+    const recipientKeys = await generateWizardKeys(modules);
+    const sender = await makeWizard(modules, senderKeys);
+    const recipient = await makeWizard(modules, recipientKeys);
+
+    const created = await createShareString(sender, recipientKeys.publicKey);
+    const opened = await openShareString(recipient, created.shareString);
+    assert.deepEqual(opened, { key: created.key, salt: created.salt });
+
+    // The exchanged key and salt are then used in Standard mode by both sides.
+    for (const [label, message] of Object.entries(MESSAGES)) {
+        await t.test(label, async () => {
+            const ciphertext = await CryptoModule.encrypt(created.key, created.salt, message, false);
+            assert.equal(await CryptoModule.decrypt(opened.key, opened.salt, ciphertext, false), message);
+        });
+    }
+});
+
+test('Simple mode output differs every time for the same input', async () => {
+    const a = await CryptoModule.encrypt('same key', '', 'same message', true);
+    const b = await CryptoModule.encrypt('same key', '', 'same message', true);
+    assert.notEqual(a, b);
+});
