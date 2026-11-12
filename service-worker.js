@@ -102,7 +102,9 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
-      const cached = await cache.match('./index.html');
+      // Serve the page that was asked for (help.html has its own precached copy);
+      // anything else falls back to the app itself.
+      const cached = await cache.match(request, { ignoreSearch: true }) || await cache.match('./index.html');
       if (!navigator.onLine && cached) return cached;
       try {
         const preload = await event.preloadResponse;
@@ -137,7 +139,10 @@ self.addEventListener('fetch', (event) => {
 
   // 3) everything else (static assets) → cache-first, then network
   event.respondWith((async () => {
-    const cached = await caches.match(request);
+    // Some imports carry a cache-busting query (ggwave-loader.js uses "?v=11") while the
+    // precache stores the bare path, so fall back to a match that ignores the query.
+    // Without this the app cannot start offline until a second online visit.
+    const cached = await caches.match(request) || await caches.match(request, { ignoreSearch: true });
     if (cached) return cached;
     try {
       const res = await fetch(request, { cache: 'no-store' });
