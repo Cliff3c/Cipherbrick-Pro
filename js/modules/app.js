@@ -1103,7 +1103,7 @@ export class CipherBrickApp {
             if (outputContainer) outputContainer.style.display = 'block';
 
             if (mode === "encrypt") {
-                const encrypted = await CryptoModule.encrypt(key, salt, input);
+                const encrypted = await CryptoModule.encrypt(key, salt, input, stealthMode);
                 outputField.value = encrypted;
 
                 this.setEncryptInputsCollapsed(true); // collapse
@@ -1116,7 +1116,7 @@ export class CipherBrickApp {
                 UIModule.showMessage(this.i18nStrings.encrypt_complete || "Encryption complete.", "success");
             } else {
                 // DECRYPT MODE - Apply same collapsing behavior as encrypt
-                const decrypted = await CryptoModule.decrypt(key, salt, input);
+                const decrypted = await CryptoModule.decrypt(key, salt, input, stealthMode);
                 outputField.value = decrypted;
 
                 // NEW: Collapse input fields after successful decryption

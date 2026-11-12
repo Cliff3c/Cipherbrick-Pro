@@ -50,12 +50,13 @@ export class CryptoModule {
         );
     }
 
-    static async encrypt(keyStr, saltStr, message) {
+    // simpleMode: true = Simple mode (random salt interleaved into the output, saltStr ignored);
+    //             false = Standard mode (saltStr supplied by the user).
+    static async encrypt(keyStr, saltStr, message, simpleMode) {
         const iv = crypto.getRandomValues(new Uint8Array(12));
-        const stealthMode = sessionStorage.getItem("stealthMode") === "true";
         let saltBytes;
 
-        if (stealthMode) {
+        if (simpleMode) {
             saltBytes = crypto.getRandomValues(new Uint8Array(16));
         } else {
             saltBytes = new TextEncoder().encode(saltStr);
@@ -70,16 +71,15 @@ export class CryptoModule {
         combined.set(new Uint8Array(ciphertext), iv.length);
 
         const base64Cipher = btoa(String.fromCharCode(...combined));
-        const body = stealthMode ? this.sprinkleSaltIntoCipher(base64Cipher, saltBytes) : base64Cipher;
+        const body = simpleMode ? this.sprinkleSaltIntoCipher(base64Cipher, saltBytes) : base64Cipher;
         return `CB${ENCRYPT_VERSION}:${body}`;
     }
 
-    static async decrypt(keyStr, saltStr, data) {
-        const stealthMode = sessionStorage.getItem("stealthMode") === "true";
+    static async decrypt(keyStr, saltStr, data, simpleMode) {
         const { version, body } = this.parseVersion(data);
         let saltBytes, cipherTextClean;
 
-        if (stealthMode) {
+        if (simpleMode) {
             const extracted = this.extractSaltAndCipher(body);
             saltBytes = extracted.salt;
             cipherTextClean = extracted.cleanCipher;
