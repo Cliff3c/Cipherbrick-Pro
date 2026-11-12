@@ -1,5 +1,5 @@
 // service-worker.js (lite but robust)
-const VERSION = 'v48'; // bump on every release
+const VERSION = 'v49'; // bump on every release
 const CACHE_NAME = `cipherbrick-shell-${VERSION}`;
 const RUNTIME = `cipherbrick-runtime-${VERSION}`;
 
@@ -29,6 +29,7 @@ const APP_SHELL = [
   './js/modules/keyexchange.js',
   './js/modules/wizard.js',
   './js/modules/hardwarekey.js',
+  './js/modules/p256.js',
   './js/modules/audiotransmission.js',
   './js/modules/payload.js',
   './js/modules/qrmodal.js',

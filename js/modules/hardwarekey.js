@@ -3,77 +3,14 @@
 // Primary path: PRF extension → deterministic P-256 key pair (stable public key across sessions)
 // Fallback: WebAuthn presence verification + software ECDH (ephemeral key per session)
 
+import { p256PublicPoint } from './p256.js';
+
 export class HardwareKeyModule {
     // Private fields — key material never leaves memory
     #privateKey = null;   // CryptoKey (non-extractable)
     #publicKey = null;    // CryptoKey
     #prfSupported = false;
     #initialized = false;
-
-    // P-256 (secp256r1) curve parameters — used to compute the public key point (x,y) = d*G.
-    // Required because WebKit rejects PKCS8 without embedded public key and JWK without x,y.
-    static #P256_P  = 0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn;
-    static #P256_N  = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
-    static #P256_GX = 0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296n;
-    static #P256_GY = 0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5n;
-
-    // Compute (x,y) = scalar * G on P-256.  Used once per activation to derive the public key
-    // so we can build a complete JWK (d + x + y) that all browsers accept.
-    static #p256ScalarMul(dBytes) {
-        const p = HardwareKeyModule.#P256_P;
-        const n = HardwareKeyModule.#P256_N;
-
-        // Reduce a to [0, p-1]
-        const mod = a => ((a % p) + p) % p;
-
-        // Modular inverse via Extended Euclidean Algorithm — O(log p), much faster than Fermat
-        const inv = a => {
-            let [r0, r1] = [p, mod(a)];
-            let [s0, s1] = [0n, 1n];
-            while (r1) {
-                const q = r0 / r1;
-                [r0, r1] = [r1, r0 - q * r1];
-                [s0, s1] = [s1, s0 - q * s1];
-            }
-            return mod(s0);
-        };
-
-        // Point doubling (a = −3 for P-256 built into the numerator)
-        const dbl = ([x, y]) => {
-            const lam = mod((3n * x * x - 3n) * inv(2n * y));
-            const nx  = mod(lam * lam - 2n * x);
-            return [nx, mod(lam * (x - nx) - y)];
-        };
-
-        // Point addition
-        const add = ([x1, y1], [x2, y2]) => {
-            if (x1 === x2) return (y1 === y2) ? dbl([x1, y1]) : null;
-            const lam = mod((y2 - y1) * inv(x2 - x1));
-            const nx  = mod(lam * lam - x1 - x2);
-            return [nx, mod(lam * (x1 - nx) - y1)];
-        };
-
-        // Scalar as BigInt
-        const d = BigInt('0x' + Array.from(dBytes).map(b => b.toString(16).padStart(2, '0')).join(''));
-        if (d < 1n || d >= n) throw new Error('hk_key_derivation_error'); // astronomically rare
-
-        // Double-and-add scalar multiplication
-        let R = null;
-        let pt = [HardwareKeyModule.#P256_GX, HardwareKeyModule.#P256_GY];
-        let k = d;
-        while (k > 0n) {
-            if (k & 1n) R = R ? add(R, pt) : pt;
-            pt = dbl(pt);
-            k >>= 1n;
-        }
-
-        // Convert coordinates to 32-byte Uint8Array
-        const toBytes32 = v => {
-            const hex = v.toString(16).padStart(64, '0');
-            return Uint8Array.from({ length: 32 }, (_, i) => parseInt(hex.slice(i * 2, i * 2 + 2), 16));
-        };
-        return { x: toBytes32(R[0]), y: toBytes32(R[1]) };
-    }
 
     // Fixed PRF salt — deterministic so same hardware key always yields same ECDH key pair
     static #PRF_SALT = new TextEncoder().encode('CipherBrick-HK-v1');
@@ -673,7 +610,7 @@ export class HardwareKeyModule {
     // Derives a deterministic P-256 ECDH key pair from 32-byte PRF output.
     // Uses JWK import (d + x + y) for cross-browser compatibility — WebKit rejects PKCS8
     // without an embedded public key, and JWK without x,y.  We compute (x,y) = d*G via
-    // our own minimal P-256 scalar multiplication above.
+    // the minimal P-256 scalar multiplication in p256.js.
     async #deriveKeyPairFromPRF(prfOutput) {
         // Normalize via HKDF to ensure well-distributed key material
         const hkdfBase = await this.crypto.subtle.importKey(
@@ -692,7 +629,7 @@ export class HardwareKeyModule {
         const dBytes = new Uint8Array(keyBits);
 
         // Compute public key point (x,y) = d*G — required for JWK import on all browsers
-        const { x, y } = HardwareKeyModule.#p256ScalarMul(dBytes);
+        const { x, y } = p256PublicPoint(dBytes);
 
         const b64u = bytes => btoa(String.fromCharCode(...bytes))
             .replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
