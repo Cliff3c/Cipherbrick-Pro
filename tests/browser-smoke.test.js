@@ -1,0 +1,169 @@
+// Browser smoke test: loads the real app in headless Chrome and uses it the way a
+// person would. It catches what the Node tests cannot: a module that fails to load,
+// a Content Security Policy violation, a file missing from the offline cache.
+//
+// Chrome only. Safari and iOS must be checked by hand for everything this covers.
+// Skips (does not fail) when no Chrome is installed; set CHROME_PATH to point at one.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { findChrome, serveFiles, launchChrome } from './browser/chrome.js';
+import { ROOT } from './helpers/repo.js';
+
+const chromePath = findChrome();
+const skip = chromePath ? false : 'no Chrome, Chromium or Edge found (set CHROME_PATH to run the browser smoke test)';
+
+const KEY = 'gT7#qLp2!xVz9@Rm4&Wd8$Ks';   // long and mixed, so the weak-key prompt stays out of the way
+const SALT = 'smoke-test-salt';
+const MESSAGE = 'Browser smoke test ✓ Привет 日本語 🙂';
+
+let server, page;
+
+before(async () => {
+    if (skip) return;
+    server = await serveFiles(ROOT);
+    page = await launchChrome(chromePath);
+});
+
+after(async () => {
+    await page?.close();
+    await server?.stop();   // harmless if the offline tests already stopped it
+});
+
+// Fails the test if the page reported any error since the last call.
+function assertNoPageErrors(when) {
+    const errors = page.errors.splice(0);
+    assert.deepEqual(errors, [], `the page reported errors ${when}`);
+}
+
+const appReady = () => page.waitFor(
+    `document.readyState === 'complete' && document.getElementById('modeDesc')?.textContent.length > 0`,
+    'the app to finish starting');
+
+// Chooses a mode through the Settings dialog, as a user does.
+async function chooseMode(mode) {
+    await page.evaluate(`document.querySelector('[data-bs-target="#settingsModal"]').click()`);
+    // Bootstrap ignores a close request while the dialog is still animating open, so wait for the animation.
+    await page.waitFor(
+        `document.getElementById('settingsModal').classList.contains('show') && bootstrap.Modal.getInstance(document.getElementById('settingsModal'))?._isTransitioning === false`,
+        'Settings to open');
+    await page.evaluate(`(() => {
+        const select = document.getElementById('modeSelect');
+        select.value = ${JSON.stringify(mode)};
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        document.getElementById('saveSettingsBtn').click();
+    })()`);
+    await page.waitFor(`!document.getElementById('settingsModal').classList.contains('show') && !document.querySelector('.modal-backdrop')`, 'Settings to close');
+}
+
+// Fills the form, presses Run, and returns what the output box shows.
+async function run(action, input) {
+    await page.evaluate(`document.getElementById(${JSON.stringify(action + 'Btn')}).click()`);
+    await page.waitFor(`document.getElementById(${JSON.stringify(action + 'Btn')}).classList.contains('mode-button-active')`, `${action} mode`);
+    await page.evaluate(`(() => {
+        document.getElementById('key').value = ${JSON.stringify(KEY)};
+        document.getElementById('salt').value = ${JSON.stringify(SALT)};
+        document.getElementById('inputText').value = ${JSON.stringify(input)};
+        document.getElementById('outputText').value = '';
+        document.getElementById('processButton').click();
+    })()`);
+    await page.waitFor(
+        `!document.getElementById('processButton').hasAttribute('disabled') && (document.getElementById('outputText').value || !document.getElementById('messageBox').classList.contains('d-none'))`,
+        `${action} to finish`);
+    return page.evaluate(`document.getElementById('outputText').value`);
+}
+
+async function encryptThenDecrypt(mode) {
+    await chooseMode(mode);
+    const ciphertext = await run('encrypt', MESSAGE);
+    assert.match(ciphertext, /^CB2:/, `${mode} mode output`);
+    assert.equal(await run('decrypt', ciphertext), MESSAGE, `${mode} mode round trip`);
+}
+
+test('the driver notices a Content Security Policy violation', { skip }, async () => {
+    await page.goto(`${server.origin}/`);
+    await appReady();
+    page.errors.length = 0;
+    // An inline script is exactly what the CSP forbids.
+    await page.evaluate(`document.head.appendChild(Object.assign(document.createElement('script'), { textContent: 'window.inlineRan = true' })); 1`);
+    await page.waitFor(`true`);
+    assert.equal(await page.evaluate(`window.inlineRan === true`), false, 'the CSP blocked the inline script');
+    const errors = page.errors.splice(0);
+    assert.ok(errors.some(error => /Content Security Policy/i.test(error)), `violation was reported: ${JSON.stringify(errors)}`);
+});
+
+test('the app loads with no console or CSP errors', { skip }, async () => {
+    await page.goto(`${server.origin}/`);
+    await appReady();
+    await page.waitFor(`navigator.serviceWorker.ready.then(() => true)`, 'the service worker');
+    assertNoPageErrors('while loading');
+});
+
+test('Standard mode encrypts and decrypts through the page', { skip }, async () => {
+    await encryptThenDecrypt('standard');
+    assertNoPageErrors('in Standard mode');
+});
+
+test('Simple mode encrypts and decrypts through the page', { skip }, async () => {
+    await encryptThenDecrypt('simple');
+    assertNoPageErrors('in Simple mode');
+});
+
+// HKPM needs an authenticator. Chrome can simulate a security key that supports the PRF
+// extension, which exercises the real WebAuthn calls and the real key derivation.
+// The message is encrypted to the key's own public key so one simulated key is enough.
+test('HKPM activates with a simulated security key, then encrypts and decrypts', { skip }, async () => {
+    await page.send('WebAuthn.enable');
+    await page.send('WebAuthn.addVirtualAuthenticator', { options: {
+        protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'usb',
+        hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasPrf: true,
+        automaticPresenceSimulation: true,   // "touches" the key whenever the page asks
+    } });
+    await chooseMode('hkpm');
+
+    await page.evaluate(`document.getElementById('hkGetMyKeyBtn').click()`);
+    await page.waitFor(`bootstrap.Modal.getInstance(document.getElementById('hkAuthChoiceModal'))?._isTransitioning === false`, 'the authenticator choice');
+    await page.evaluate(`document.getElementById('hkChoiceHardware').click()`);
+    const publicKey = await page.waitFor(`document.getElementById('hkMyKeyText').dataset.fullKey`, 'the hardware key to activate');
+
+    const press = async (action, fill) => {
+        await page.evaluate(`document.getElementById(${JSON.stringify(action + 'Btn')}).click()`);
+        await page.waitFor(`document.getElementById(${JSON.stringify(action + 'Btn')}).classList.contains('mode-button-active')`, `${action} mode`);
+        await page.evaluate(`(() => { ${fill}; document.getElementById('outputText').value = ''; document.getElementById('processButton').click(); })()`);
+        return page.waitFor(`document.getElementById('outputText').value`, `HKPM ${action} to finish`);
+    };
+    const payload = await press('encrypt', `
+        document.getElementById('hkRecipientKeyInput').value = ${JSON.stringify(publicKey)};
+        document.getElementById('hkRecipientKeyInput').dispatchEvent(new Event('input', { bubbles: true }));
+        document.getElementById('inputText').value = ${JSON.stringify(MESSAGE)}`);
+    assert.match(payload, /^CBHK1:/);
+    assert.equal(await press('decrypt', `document.getElementById('inputText').value = ${JSON.stringify(payload)}`), MESSAGE);
+
+    await chooseMode('standard');
+    assertNoPageErrors('in HKPM mode');
+});
+
+// Stops the server and leaves the browser in the state of someone who opened the app
+// once and then lost their connection: only the files precached from APP_SHELL remain.
+async function goOffline() {
+    await page.waitFor(`navigator.serviceWorker.controller !== null`, 'the service worker to take control');
+    await page.evaluate(`caches.keys().then(names => Promise.all(names.filter(name => name.includes('runtime')).map(name => caches.delete(name)))).then(() => true)`);
+    await server.stop();
+}
+
+test('offline: the app reloads and works from the precache alone', { skip }, async () => {
+    await goOffline();
+    await page.send('Page.reload');
+    await page.waitFor(`document.readyState === 'complete' && performance.getEntriesByType('navigation')[0].type === 'reload'`, 'the reload');
+    await appReady();
+    await encryptThenDecrypt('standard');
+    await encryptThenDecrypt('simple');
+    assertNoPageErrors('offline (a failed request here means a file is missing from APP_SHELL)');
+});
+
+test('offline: the Help page opens', { skip }, async () => {
+    await page.goto(`${server.origin}/help.html`);
+    await page.waitFor(`document.getElementById('helpSearch') !== null`, 'the Help page (and not the app) to load');
+    await page.waitFor(`document.querySelectorAll('img').length > 0 && [...document.querySelectorAll('img')].every(img => img.complete)`, 'the Help images');
+    assert.deepEqual(await page.evaluate(`[...document.querySelectorAll('img')].filter(img => img.naturalWidth === 0).map(img => img.getAttribute('src'))`), [], 'Help images missing offline');
+    assertNoPageErrors('on the offline Help page');
+});
