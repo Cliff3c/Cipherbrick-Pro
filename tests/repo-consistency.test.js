@@ -1,0 +1,97 @@
+// Catches the release mistakes that unit tests cannot: a file missing from the
+// offline cache list, or a string missing from a language file.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { read, exists, list, readJson, serviceWorker, LANGUAGES } from './helpers/repo.js';
+import { I18nModule } from '../js/modules/i18n.js';
+
+const known = readJson('tests/fixtures/known-issues.json');
+
+test('every APP_SHELL path exists', () => {
+    const { paths } = serviceWorker();
+    assert.ok(paths.length > 20, 'APP_SHELL parsed');
+    const missing = paths.filter(p => p !== './' && !exists(p));
+    assert.deepEqual(missing, [], 'paths in APP_SHELL that do not exist (the service worker would fail to install)');
+});
+
+test('APP_SHELL has no duplicates', () => {
+    const { paths } = serviceWorker();
+    assert.deepEqual(paths.filter((p, i) => paths.indexOf(p) !== i), []);
+});
+
+test('every module in js/modules/ is in APP_SHELL', () => {
+    const { paths } = serviceWorker();
+    const unlisted = list('js/modules').filter(f => f.endsWith('.js')).map(f => `./js/modules/${f}`).filter(p => !paths.includes(p));
+    assert.deepEqual(unlisted, [], 'modules that would be unavailable offline');
+});
+
+test('every import between modules points at a file that exists', () => {
+    const broken = [];
+    for (const file of list('js/modules').filter(f => f.endsWith('.js'))) {
+        for (const [, target] of read(`js/modules/${file}`).matchAll(/^\s*import\s[^'"]*['"]([./][^'"]+)['"]/gm)) {
+            const path = target.split('?')[0]; // drop cache-busting query strings
+            const resolved = path.startsWith('/') ? path.slice(1) : join('js/modules', path);
+            if (!exists(resolved)) broken.push(`js/modules/${file} -> ${target}`);
+        }
+    }
+    assert.deepEqual(broken, known.brokenImports);
+});
+
+test('every language file is in APP_SHELL', () => {
+    const { paths } = serviceWorker();
+    assert.deepEqual(LANGUAGES.map(l => `./lang/${l}.json`).filter(p => !paths.includes(p)), []);
+});
+
+test('lang/ contains exactly the 9 supported languages', () => {
+    assert.deepEqual(list('lang'), LANGUAGES.map(l => `${l}.json`).sort());
+});
+
+test('language files hold only non-empty strings', () => {
+    for (const lang of LANGUAGES) {
+        for (const [key, value] of Object.entries(readJson(`lang/${lang}.json`))) {
+            assert.equal(typeof value, 'string', `${lang}.json "${key}" is not a string`);
+            assert.notEqual(value.trim(), '', `${lang}.json "${key}" is empty`);
+        }
+    }
+});
+
+// The rule: all 9 language files carry the same keys as en.json.
+// v1.1 shipped with gaps, recorded in tests/fixtures/known-issues.json. Until they
+// are translated, each file must match en.json exactly apart from its recorded gaps:
+// a new gap fails, and so does a recorded gap that has since been fixed (remove it
+// from the fixture), so the list can only shrink.
+const english = Object.keys(readJson('lang/en.json'));
+for (const lang of LANGUAGES.filter(l => l !== 'en')) {
+    test(`${lang}.json has the same keys as en.json (apart from recorded gaps)`, () => {
+        const keys = Object.keys(readJson(`lang/${lang}.json`));
+        const missing = english.filter(k => !keys.includes(k)).sort();
+        const extra = keys.filter(k => !english.includes(k)).sort();
+        assert.deepEqual(missing, known.i18n.missing[lang] ?? [], `${lang}.json: keys in en.json but not here differ from the recorded gaps`);
+        assert.deepEqual(extra, known.i18n.extra[lang] ?? [], `${lang}.json: keys here but not in en.json differ from the recorded gaps`);
+    });
+}
+
+test('placeholders in translations match the English string', () => {
+    const en = readJson('lang/en.json');
+    const placeholders = s => [...s.matchAll(/\{[a-zA-Z_]+\}/g)].map(m => m[0]).sort();
+    for (const lang of LANGUAGES.filter(l => l !== 'en')) {
+        for (const [key, value] of Object.entries(readJson(`lang/${lang}.json`))) {
+            if (!(key in en)) continue;
+            assert.deepEqual(placeholders(value), placeholders(en[key]), `${lang}.json "${key}" has different {placeholders} from English`);
+        }
+    }
+});
+
+test('every key in the i18n.js fallback table exists in en.json', () => {
+    const fallbackOnly = Object.keys(I18nModule.getFallbackTranslations()).filter(k => !english.includes(k)).sort();
+    assert.deepEqual(fallbackOnly, known.i18n.fallbackOnly);
+});
+
+test('fallback strings match en.json where both define a key', () => {
+    const en = readJson('lang/en.json');
+    const different = Object.entries(I18nModule.getFallbackTranslations())
+        .filter(([key, value]) => key in en && en[key] !== value)
+        .map(([key]) => key);
+    assert.deepEqual(different, known.i18n.fallbackDiffersFromEnglish);
+});
