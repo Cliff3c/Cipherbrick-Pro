@@ -93,5 +93,5 @@ test('fallback strings match en.json where both define a key', () => {
     const different = Object.entries(I18nModule.getFallbackTranslations())
         .filter(([key, value]) => key in en && en[key] !== value)
         .map(([key]) => key);
-    assert.deepEqual(different, known.i18n.fallbackDiffersFromEnglish);
+    assert.deepEqual(different, [], 'en.json is the source of truth; copy its wording into the fallback table');
 });

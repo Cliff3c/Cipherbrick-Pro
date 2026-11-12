@@ -374,17 +374,6 @@
     },
     "fallbackOnly": [
       "hk_discovering_platform"
-    ],
-    "fallbackDiffersFromEnglish": [
-      "settings_idle_timeout",
-      "hk_detected_prf",
-      "hk_detected_ephemeral",
-      "hk_ephemeral_encrypt_warning",
-      "hk_invalid_payload",
-      "hk_decrypt_failed",
-      "hk_wrong_key",
-      "hkke_active",
-      "hkke_invalid_payload"
     ]
   },
   "brokenImports": [
