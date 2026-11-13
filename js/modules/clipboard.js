@@ -71,7 +71,7 @@ export class ClipboardModule {
             window.clipboardExpiresAt = null;
             if (typeof UIModule?.updateStatusBar === 'function') {
                 // assuming your status bar reads clipboardExpiresAt
-                UIModule.updateStatusBar(window.clipboardExpiresAt, window.sessionExpiresAt);
+                UIModule.updateStatusBar(window.clipboardExpiresAt, window.sessionExpiresAt, i18nStrings);
             }
 
             // fire one event
