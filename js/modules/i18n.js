@@ -422,6 +422,10 @@ export class I18nModule {
             "help_svg_anyone_encrypt": "anyone can encrypt messages to you",
             "help_svg_only_you_decrypt": "only you decrypt (touch required)",
             "help_svg_keep_secret": "keep secret",
+            "generate_key_btn": "Random key",
+            "generate_salt_btn": "Random salt",
+            "key_generated": "Key generated. It is visible so that you can copy it. Share it with your contact separately from the message.",
+            "salt_generated": "Salt generated. Your contact needs the same salt, as well as the key, to decrypt.",
             "help_svg_shared_secret": "Same Shared Secret \u2192 Key + Salt"
         };
     }

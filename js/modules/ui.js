@@ -136,8 +136,11 @@ export class UIModule {
 
     static clearForm(suppressMessage = false, keepKeySalt = false, i18nStrings = {}) {
         if (!keepKeySalt) {
-            document.getElementById("key").value = "";
+            const keyInput = document.getElementById("key");
+            keyInput.value = "";
             document.getElementById("salt").value = "";
+            // A key that was on show (typed or generated) goes back to being hidden.
+            if (keyInput.type === "text") document.getElementById("toggleKeyVisibility")?.click();
             sessionStorage.removeItem("cipherKey");
             sessionStorage.removeItem("cipherSalt");
         }

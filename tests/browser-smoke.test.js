@@ -52,7 +52,9 @@ async function chooseMode(mode) {
         select.dispatchEvent(new Event('change', { bubbles: true }));
         document.getElementById('saveSettingsBtn').click();
     })()`);
-    await page.waitFor(`!document.getElementById('settingsModal').classList.contains('show') && !document.querySelector('.modal-backdrop')`, 'Settings to close');
+    await page.waitFor(
+        `!document.getElementById('settingsModal').classList.contains('show') && !document.querySelector('.modal-backdrop') && bootstrap.Modal.getInstance(document.getElementById('settingsModal'))?._isTransitioning === false`,
+        'Settings to close');
 }
 
 // Fills the form, presses Run, and returns what the output box shows.
@@ -162,6 +164,77 @@ test('the strength meter rates keys as they are typed', { skip }, async () => {
     assert.deepEqual(await rate(KEY), ['Strong', 'strong', '100%']);
     assert.deepEqual(await rate(''), ['–', 'weak', '0%']);
     assertNoPageErrors('while typing keys');
+});
+
+// Reads the key and salt fields and what the page shows about them.
+const keyAndSalt = () => page.evaluate(`({
+    key: document.getElementById('key').value,
+    keyShown: document.getElementById('key').type === 'text',
+    strength: document.getElementById('keyStrengthText').textContent,
+    salt: document.getElementById('salt').value,
+    message: document.getElementById('messageBox').textContent,
+})`);
+const click = id => page.evaluate(`document.getElementById(${JSON.stringify(id)}).click()`);
+// True when the element takes up no space, whether it or something around it is hidden.
+const hidden = id => page.evaluate(`document.getElementById(${JSON.stringify(id)}).getClientRects().length === 0`);
+
+// Presses Run with the key and salt already in the form, after putting `input` in the message box.
+async function runWithCurrentKey(input) {
+    await page.evaluate(`document.getElementById('inputText').value = ${JSON.stringify(input)}; document.getElementById('outputText').value = ''; document.getElementById('processButton').click(); 1`);
+    return page.waitFor(`!document.getElementById('processButton').hasAttribute('disabled') && document.getElementById('outputText').value`, 'Run to finish');
+}
+
+// Switching between encrypt and decrypt empties the form, key and salt included.
+async function switchTo(action) {
+    await click(`${action}Btn`);
+    await page.waitFor(`document.getElementById(${JSON.stringify(action + 'Btn')}).classList.contains('mode-button-active')`, `${action} mode`);
+}
+
+test('Generate buttons fill in a strong key and a salt that then encrypt and decrypt', { skip }, async () => {
+    await chooseMode('standard');
+    await switchTo('encrypt');
+    assert.deepEqual([await hidden('keyGenerateRow'), await hidden('saltGenerateRow')], [false, false], 'shown in encrypt mode');
+
+    await click('generateKeyBtn');
+    const afterKey = await keyAndSalt();
+    assert.match(afterKey.key, /^[A-Za-z0-9!@#$%^&*\-_+]{32}$/, 'a 32-character key');
+    assert.equal(afterKey.keyShown, true, 'the generated key is shown');
+    assert.equal(afterKey.strength, 'Strong');
+    assert.match(afterKey.message, /Key generated/);
+
+    await click('generateSaltBtn');
+    const afterSalt = await keyAndSalt();
+    assert.match(afterSalt.salt, /^[A-Za-z0-9]{16}$/, 'a 16-character salt');
+    assert.equal(afterSalt.key, afterKey.key, 'generating a salt leaves the key alone');
+    assert.match(afterSalt.message, /Salt generated/);
+
+    await click('generateKeyBtn');
+    assert.notEqual((await keyAndSalt()).key, afterKey.key, 'a second press gives a different key');
+
+    // The generated pair works: encrypt with it, then decrypt as the recipient would, typing it in.
+    const { key, salt } = await keyAndSalt();
+    const ciphertext = await runWithCurrentKey(MESSAGE);
+    await switchTo('decrypt');
+    const afterSwitch = await keyAndSalt();
+    assert.deepEqual([afterSwitch.key, afterSwitch.salt, afterSwitch.keyShown], ['', '', false], 'changing mode empties the form and hides the key field again');
+    assert.deepEqual([await hidden('keyGenerateRow'), await hidden('saltGenerateRow')], [true, true], 'hidden in decrypt mode');
+    await page.evaluate(`document.getElementById('key').value = ${JSON.stringify(key)}; document.getElementById('salt').value = ${JSON.stringify(salt)}; 1`);
+    assert.equal(await runWithCurrentKey(ciphertext), MESSAGE);
+
+    // Reset also empties the form and hides a key that was on show.
+    await switchTo('encrypt');
+    await click('generateKeyBtn');
+    assert.equal((await keyAndSalt()).keyShown, true);
+    await click('clearButton');
+    const afterReset = await keyAndSalt();
+    assert.deepEqual([afterReset.key, afterReset.salt, afterReset.keyShown], ['', '', false]);
+
+    // Simple mode has no salt, so no salt buttons; the key buttons stay.
+    await chooseMode('simple');
+    await switchTo('encrypt');
+    assert.deepEqual([await hidden('keyGenerateRow'), await hidden('saltGenerateRow')], [false, true], 'Simple mode');
+    await chooseMode('standard');
+    assertNoPageErrors('using the Generate buttons');
 });
 
 test('Standard mode encrypts and decrypts through the page', { skip }, async () => {

@@ -61,13 +61,30 @@ test('language files hold only non-empty strings', () => {
 // are translated, each file must match en.json exactly apart from its recorded gaps:
 // a new gap fails, and so does a recorded gap that has since been fixed (remove it
 // from the fixture), so the list can only shrink.
+//
+// Separately, strings added during v1.2 wait in i18n.awaitingWordingReview: they are in
+// en.json and the fallback table only until the owner has approved the English wording.
+// That list must be empty before release.
 const english = Object.keys(readJson('lang/en.json'));
+const awaitingReview = known.i18n.awaitingWordingReview;
+
+test('strings awaiting wording review are in en.json and the fallback table', () => {
+    const fallback = I18nModule.getFallbackTranslations();
+    for (const key of awaitingReview) {
+        assert.ok(english.includes(key), `${key} is not in en.json`);
+        assert.ok(key in fallback, `${key} is not in the i18n.js fallback table`);
+        for (const lang of LANGUAGES.filter(l => l !== 'en')) {
+            assert.ok(!(key in readJson(`lang/${lang}.json`)), `${key} is already translated in ${lang}.json: remove it from awaitingWordingReview`);
+        }
+    }
+});
 for (const lang of LANGUAGES.filter(l => l !== 'en')) {
     test(`${lang}.json has the same keys as en.json (apart from recorded gaps)`, () => {
         const keys = Object.keys(readJson(`lang/${lang}.json`));
         const missing = english.filter(k => !keys.includes(k)).sort();
         const extra = keys.filter(k => !english.includes(k)).sort();
-        assert.deepEqual(missing, known.i18n.missing[lang] ?? [], `${lang}.json: keys in en.json but not here differ from the recorded gaps`);
+        const expectedMissing = [...(known.i18n.missing[lang] ?? []), ...awaitingReview].sort();
+        assert.deepEqual(missing, expectedMissing, `${lang}.json: keys in en.json but not here differ from the recorded gaps`);
         assert.deepEqual(extra, known.i18n.extra[lang] ?? [], `${lang}.json: keys here but not in en.json differ from the recorded gaps`);
     });
 }

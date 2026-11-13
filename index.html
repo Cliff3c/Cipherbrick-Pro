@@ -188,6 +188,11 @@
                 <span id="keyVisibilityIcon">👁️</span>
               </button>
             </div>
+            <!-- Shown in encrypt mode only (app.js setGenerateControlsVisible) -->
+            <div class="d-flex flex-wrap gap-2 mt-2" id="keyGenerateRow">
+              <button class="btn btn-sm btn-outline-secondary" type="button" id="generateKeyBtn" data-i18n="generate_key_btn">🎲 Random key</button>
+              <button class="btn btn-sm btn-outline-secondary" type="button" id="copyKeyBtn" data-i18n="copy">📋 Copy</button>
+            </div>
             <div id="keyStrengthWrapper" class="mt-2">
               <div id="keyStrengthLabel" class="small text-muted">
                 <span data-i18n="strength_label">Strength:</span>
@@ -204,6 +209,10 @@
             <label class="form-label" data-i18n="salt_label" for="salt">🧂Salt:</label>
             <input class="form-control" data-i18n-placeholder="placeholder.salt" id="salt" placeholder="Enter salt"
               type="text" autocapitalize="none" autocorrect="off" />
+            <div class="d-flex flex-wrap gap-2 mt-2" id="saltGenerateRow">
+              <button class="btn btn-sm btn-outline-secondary" type="button" id="generateSaltBtn" data-i18n="generate_salt_btn">🎲 Random salt</button>
+              <button class="btn btn-sm btn-outline-secondary" type="button" id="copySaltBtn" data-i18n="copy">📋 Copy</button>
+            </div>
           </div>
         </div>
 

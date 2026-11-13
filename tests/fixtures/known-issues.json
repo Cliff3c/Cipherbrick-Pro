@@ -1,5 +1,5 @@
 {
-  "about": "Problems that already existed in v1.1 and are recorded here so the consistency tests can pass while still catching anything new. tests/repo-consistency.test.js fails if a problem appears that is not listed, and also if a listed problem has been fixed, so every list here can only shrink. Fix the problem, then delete its entry.",
+  "about": "Problems that already existed in v1.1 and are recorded here so the consistency tests can pass while still catching anything new. tests/repo-consistency.test.js fails if a problem appears that is not listed, and also if a listed problem has been fixed, so every list here can only shrink. Fix the problem, then delete its entry. One exception: i18n.awaitingWordingReview lists strings added during v1.2 that exist in en.json and the fallback table only, because the owner reviews English wording before it is translated. It must be empty before release.",
   "i18n": {
     "missing": {
       "es": [
@@ -372,6 +372,12 @@
       "ja": [],
       "zh-CN": []
     },
+    "awaitingWordingReview": [
+      "generate_key_btn",
+      "generate_salt_btn",
+      "key_generated",
+      "salt_generated"
+    ],
     "fallbackOnly": [
       "hk_discovering_platform"
     ]
