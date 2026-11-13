@@ -424,10 +424,10 @@ export class I18nModule {
             "help_svg_keep_secret": "keep secret",
             "generate_key_btn": "Random key",
             "generate_salt_btn": "Random salt",
-            "key_generated": "Key generated. It is visible so that you can copy it. Share it with your contact separately from the message.",
+            "key_generated": "Key generated. It stays visible for 30 seconds so you can read it, and you can copy it at any time. Send it to your contact through a different channel than the message.",
             "salt_generated": "Salt generated. Your contact needs the same salt, as well as the key, to decrypt.",
             "generate_passphrase_btn": "Passphrase",
-            "generate_failed": "Could not generate a passphrase. Reload the app and try again.",
+            "generate_failed": "Could not generate a key. Reload the app and try again.",
             "help_svg_shared_secret": "Same Shared Secret \u2192 Key + Salt"
         };
     }

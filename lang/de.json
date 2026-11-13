@@ -546,5 +546,11 @@
   "settings_privacy_link": "Datenschutz",
   "help_ke_trust_note": "Der Schlüsselaustausch-Assistent verwendet unauthentifiziertes ECDH. Das bedeutet, er schützt vor passivem Abhören, aber nicht vor einem aktiven Man-in-the-Middle-Angriff auf den Kanal, über den öffentliche Schlüssel ausgetauscht werden. Für besonders sensible Anwendungen sollten Sie den Austausch außerhalb des Kanals verifizieren - lesen Sie beispielsweise den Fingerabdruck unterhalb Ihres öffentlichen Schlüssels laut vor, um sicherzustellen, dass keiner ausgetauscht wurde.",
   "wizard_fingerprint_label": "Fingerabdruck:",
-  "wizard_sender_fingerprint_label": "Fingerabdruck des Absenders:"
+  "wizard_sender_fingerprint_label": "Fingerabdruck des Absenders:",
+  "generate_key_btn": "Zufälliger Schlüssel",
+  "generate_salt_btn": "Zufälliges Salt",
+  "key_generated": "Schlüssel erzeugt. Er bleibt 30 Sekunden sichtbar, damit Sie ihn lesen können, und Sie können ihn jederzeit kopieren. Senden Sie ihn Ihrem Kontakt über einen anderen Kanal als die Nachricht.",
+  "salt_generated": "Salt erzeugt. Ihr Kontakt benötigt zum Entschlüsseln dasselbe Salt und den Schlüssel.",
+  "generate_passphrase_btn": "Passphrase",
+  "generate_failed": "Es konnte kein Schlüssel erzeugt werden. Laden Sie die App neu und versuchen Sie es erneut."
 }

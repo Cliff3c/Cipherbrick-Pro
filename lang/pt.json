@@ -569,5 +569,11 @@
   "settings_privacy_link": "Privacidade",
   "help_ke_trust_note": "O assistente de troca de chaves usa ECDH não autenticado. Isso significa que protege contra escuta passiva, mas não contra um ataque ativo de homem no meio no canal usado para trocar chaves públicas. Para uso de alta sensibilidade, verifique a troca fora de banda - por exemplo, leia em voz alta a impressão digital exibida abaixo de sua chave pública por telefone para confirmar que nenhuma foi substituída.",
   "wizard_fingerprint_label": "Impressão digital:",
-  "wizard_sender_fingerprint_label": "Impressão digital do remetente:"
+  "wizard_sender_fingerprint_label": "Impressão digital do remetente:",
+  "generate_key_btn": "Chave aleatória",
+  "generate_salt_btn": "Sal aleatório",
+  "key_generated": "Chave gerada. Ela fica visível por 30 segundos para que você possa lê-la, e você pode copiá-la a qualquer momento. Envie-a ao seu contato por um canal diferente do da mensagem.",
+  "salt_generated": "Sal gerado. Seu contato precisa do mesmo sal, além da chave, para descriptografar.",
+  "generate_passphrase_btn": "Frase secreta",
+  "generate_failed": "Não foi possível gerar uma chave. Recarregue o aplicativo e tente novamente."
 }

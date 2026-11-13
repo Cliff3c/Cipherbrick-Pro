@@ -569,5 +569,11 @@
   "settings_privacy_link": "Privacy",
   "help_ke_trust_note": "La procedura guidata per lo scambio di chiavi utilizza ECDH non autenticato. Ciò significa che protegge contro le intercettazioni passive, ma non contro un attacco attivo man-in-the-middle sul canale utilizzato per scambiare le chiavi pubbliche. Per usi ad alta sensibilità, verificare lo scambio fuori banda - ad esempio, leggere ad alta voce l'impronta digitale mostrata sotto la propria chiave pubblica tramite una telefonata per confermare che nessuna sia stata sostituita.",
   "wizard_fingerprint_label": "Impronta digitale:",
-  "wizard_sender_fingerprint_label": "Impronta digitale del mittente:"
+  "wizard_sender_fingerprint_label": "Impronta digitale del mittente:",
+  "generate_key_btn": "Chiave casuale",
+  "generate_salt_btn": "Sale casuale",
+  "key_generated": "Chiave generata. Resta visibile per 30 secondi così puoi leggerla, e puoi copiarla in qualsiasi momento. Inviala al tuo contatto tramite un canale diverso da quello del messaggio.",
+  "salt_generated": "Sale generato. Per decifrare, il tuo contatto ha bisogno dello stesso sale, oltre che della chiave.",
+  "generate_passphrase_btn": "Frase segreta",
+  "generate_failed": "Impossibile generare una chiave. Ricarica l'app e riprova."
 }

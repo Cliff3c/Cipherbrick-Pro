@@ -372,14 +372,7 @@
       "ja": [],
       "zh-CN": []
     },
-    "awaitingWordingReview": [
-      "generate_key_btn",
-      "generate_salt_btn",
-      "key_generated",
-      "salt_generated",
-      "generate_passphrase_btn",
-      "generate_failed"
-    ],
+    "awaitingWordingReview": [],
     "fallbackOnly": [
       "hk_discovering_platform"
     ]

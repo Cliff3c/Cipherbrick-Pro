@@ -870,7 +870,7 @@ export class CipherBrickApp {
             if (keyInput.type === 'password') document.getElementById('toggleKeyVisibility')?.click();
             this.scheduleKeyHide(KEY_HIDE_AFTER_GENERATING_MS);
             UIModule.updateKeyStrengthUI(ValidationModule.calculateKeyStrength(key), this.i18nStrings);
-            UIModule.showMessage(this.i18nStrings.key_generated || 'Key generated. It is visible so that you can copy it. Share it with your contact separately from the message.', 'success', 10000);
+            UIModule.showMessage(this.i18nStrings.key_generated || 'Key generated. It stays visible for 30 seconds so you can read it, and you can copy it at any time. Send it to your contact through a different channel than the message.', 'success', 10000);
         };
 
         document.getElementById('generateKeyBtn')?.addEventListener('click', () => {
@@ -883,7 +883,7 @@ export class CipherBrickApp {
                 useGeneratedKey(await generatePassphrase());
             } catch (err) {
                 console.error(err);
-                UIModule.showMessage(this.i18nStrings.generate_failed || 'Could not generate a passphrase. Reload the app and try again.', 'danger');
+                UIModule.showMessage(this.i18nStrings.generate_failed || 'Could not generate a key. Reload the app and try again.', 'danger');
             }
         });
 

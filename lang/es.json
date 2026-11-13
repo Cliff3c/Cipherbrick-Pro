@@ -569,5 +569,11 @@
   "settings_privacy_link": "Privacidad",
   "help_ke_trust_note": "El asistente de intercambio de claves utiliza ECDH no autenticado. Esto significa que protege contra la escucha pasiva, pero no contra un ataque activo de intermediario en el canal utilizado para intercambiar claves públicas. Para usos de alta sensibilidad, verifique el intercambio fuera de banda - por ejemplo, lea en voz alta la huella digital que aparece debajo de su clave pública por teléfono para confirmar que ninguna fue sustituida.",
   "wizard_fingerprint_label": "Huella digital:",
-  "wizard_sender_fingerprint_label": "Huella digital del remitente:"
+  "wizard_sender_fingerprint_label": "Huella digital del remitente:",
+  "generate_key_btn": "Clave aleatoria",
+  "generate_salt_btn": "Sal aleatoria",
+  "key_generated": "Clave generada. Permanece visible 30 segundos para que puedas leerla, y puedes copiarla en cualquier momento. Envíala a tu contacto por un canal distinto al del mensaje.",
+  "salt_generated": "Sal generada. Tu contacto necesita la misma sal, además de la clave, para descifrar.",
+  "generate_passphrase_btn": "Frase de contraseña",
+  "generate_failed": "No se pudo generar una clave. Recarga la aplicación e inténtalo de nuevo."
 }
