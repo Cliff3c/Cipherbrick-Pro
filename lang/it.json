@@ -575,5 +575,6 @@
   "key_generated": "Chiave generata. Resta visibile per 30 secondi così puoi leggerla, e puoi copiarla in qualsiasi momento. Inviala al tuo contatto tramite un canale diverso da quello del messaggio.",
   "salt_generated": "Sale generato. Per decifrare, il tuo contatto ha bisogno dello stesso sale, oltre che della chiave.",
   "generate_passphrase_btn": "Frase segreta",
-  "generate_failed": "Impossibile generare una chiave. Ricarica l'app e riprova."
+  "generate_failed": "Impossibile generare una chiave. Ricarica l'app e riprova.",
+  "qr_payload_too_long": "Questo messaggio è troppo lungo per un codice QR. Usa Payload o Copia per inviarlo come testo."
 }

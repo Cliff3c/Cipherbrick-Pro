@@ -575,5 +575,6 @@
   "key_generated": "Clave generada. Permanece visible 30 segundos para que puedas leerla, y puedes copiarla en cualquier momento. Envíala a tu contacto por un canal distinto al del mensaje.",
   "salt_generated": "Sal generada. Tu contacto necesita la misma sal, además de la clave, para descifrar.",
   "generate_passphrase_btn": "Frase de contraseña",
-  "generate_failed": "No se pudo generar una clave. Recarga la aplicación e inténtalo de nuevo."
+  "generate_failed": "No se pudo generar una clave. Recarga la aplicación e inténtalo de nuevo.",
+  "qr_payload_too_long": "Este mensaje es demasiado largo para un código QR. Usa Payload o Copiar para enviarlo como texto."
 }

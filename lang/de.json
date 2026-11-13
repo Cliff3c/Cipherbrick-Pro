@@ -552,5 +552,6 @@
   "key_generated": "Schlüssel erzeugt. Er bleibt 30 Sekunden sichtbar, damit Sie ihn lesen können, und Sie können ihn jederzeit kopieren. Senden Sie ihn Ihrem Kontakt über einen anderen Kanal als die Nachricht.",
   "salt_generated": "Salt erzeugt. Ihr Kontakt benötigt zum Entschlüsseln dasselbe Salt und den Schlüssel.",
   "generate_passphrase_btn": "Passphrase",
-  "generate_failed": "Es konnte kein Schlüssel erzeugt werden. Laden Sie die App neu und versuchen Sie es erneut."
+  "generate_failed": "Es konnte kein Schlüssel erzeugt werden. Laden Sie die App neu und versuchen Sie es erneut.",
+  "qr_payload_too_long": "Diese Nachricht ist zu lang für einen QR-Code. Verwenden Sie Payload oder Kopieren, um sie als Text zu senden."
 }
