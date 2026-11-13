@@ -326,17 +326,19 @@ export class CipherBrickApp {
             const gen = e.target.closest('#generateQRBtn');
             if (gen) {
                 const output = document.getElementById('outputText')?.value || '';
-                const input = document.getElementById('inputText')?.value || '';
-                if (input.length > 500) return UIModule.showMessage(this.i18nStrings.qr_original_too_long || 'Original message too long for QR code (500 character limit).', 'warning');
-
                 const stealth = sessionStorage.getItem('stealthMode') === 'true';
                 const payload = QRModule.createQRPayload('encrypt', output, stealth);
+
+                // What matters is the size of the string that goes into the code, not the
+                // length of the message it was made from (which may have been edited since).
+                const tooLong = () => UIModule.showMessage(this.i18nStrings.qr_payload_too_long || 'This message is too long for a QR code. Use Payload or Copy to send it as text instead.', 'warning', 10000);
+                if (!QRModule.fitsInQRCode(payload)) return tooLong();
 
                 // Render QR into the modal
                 const holder = document.getElementById('qrModalPreview');
                 if (holder) {
                     holder.innerHTML = '';
-                    QRModule.generateQRCodePNG(payload, (imgSrc) => {
+                    const started = QRModule.generateQRCodePNG(payload, (imgSrc) => {
                         const img = document.createElement('img');
                         img.src = imgSrc;
                         img.width = 256; img.height = 256;
@@ -344,6 +346,7 @@ export class CipherBrickApp {
                         img.style.borderRadius = '8px';
                         holder.appendChild(img);
                     });
+                    if (!started) return tooLong();
                 }
 
                 // Show the modal

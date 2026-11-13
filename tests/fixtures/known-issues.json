@@ -372,7 +372,9 @@
       "ja": [],
       "zh-CN": []
     },
-    "awaitingWordingReview": [],
+    "awaitingWordingReview": [
+      "qr_payload_too_long"
+    ],
     "fallbackOnly": [
       "hk_discovering_platform"
     ]

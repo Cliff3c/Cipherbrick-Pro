@@ -610,5 +610,6 @@
   "key_generated": "Key generated. It stays visible for 30 seconds so you can read it, and you can copy it at any time. Send it to your contact through a different channel than the message.",
   "salt_generated": "Salt generated. Your contact needs the same salt, as well as the key, to decrypt.",
   "generate_passphrase_btn": "Passphrase",
-  "generate_failed": "Could not generate a key. Reload the app and try again."
+  "generate_failed": "Could not generate a key. Reload the app and try again.",
+  "qr_payload_too_long": "This message is too long for a QR code. Use Payload or Copy to send it as text instead."
 }

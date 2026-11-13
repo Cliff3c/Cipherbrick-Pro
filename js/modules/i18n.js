@@ -428,6 +428,7 @@ export class I18nModule {
             "salt_generated": "Salt generated. Your contact needs the same salt, as well as the key, to decrypt.",
             "generate_passphrase_btn": "Passphrase",
             "generate_failed": "Could not generate a key. Reload the app and try again.",
+            "qr_payload_too_long": "This message is too long for a QR code. Use Payload or Copy to send it as text instead.",
             "help_svg_shared_secret": "Same Shared Secret \u2192 Key + Salt"
         };
     }
