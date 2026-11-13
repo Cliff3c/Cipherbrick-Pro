@@ -331,6 +331,19 @@ test('Simple mode encrypts and decrypts through the page', { skip }, async () =>
     assertNoPageErrors('in Simple mode');
 });
 
+// Switches to HKPM and activates the simulated security key. Returns the public key.
+// The first activation asks which kind of authenticator to use; later ones find the
+// stored credential and do not ask.
+async function activateHkpm() {
+    await chooseMode('hkpm');
+    await page.evaluate(`delete document.getElementById('hkMyKeyText').dataset.fullKey; document.getElementById('hkGetMyKeyBtn').click()`);
+    const asked = await page.waitFor(
+        `document.getElementById('hkMyKeyText').dataset.fullKey ? 'ready' : (bootstrap.Modal.getInstance(document.getElementById('hkAuthChoiceModal'))?._isTransitioning === false && document.getElementById('hkAuthChoiceModal').classList.contains('show') ? 'choose' : '')`,
+        'the hardware key or the authenticator choice');
+    if (asked === 'choose') await page.evaluate(`document.getElementById('hkChoiceHardware').click()`);
+    return page.waitFor(`document.getElementById('hkMyKeyText').dataset.fullKey`, 'the hardware key to activate');
+}
+
 // HKPM needs an authenticator. Chrome can simulate a security key that supports the PRF
 // extension, which exercises the real WebAuthn calls and the real key derivation.
 // The message is encrypted to the key's own public key so one simulated key is enough.
@@ -341,12 +354,7 @@ test('HKPM activates with a simulated security key, then encrypts and decrypts',
         hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasPrf: true,
         automaticPresenceSimulation: true,   // "touches" the key whenever the page asks
     } });
-    await chooseMode('hkpm');
-
-    await page.evaluate(`document.getElementById('hkGetMyKeyBtn').click()`);
-    await page.waitFor(`bootstrap.Modal.getInstance(document.getElementById('hkAuthChoiceModal'))?._isTransitioning === false`, 'the authenticator choice');
-    await page.evaluate(`document.getElementById('hkChoiceHardware').click()`);
-    const publicKey = await page.waitFor(`document.getElementById('hkMyKeyText').dataset.fullKey`, 'the hardware key to activate');
+    const publicKey = await activateHkpm();
 
     const press = async (action, fill) => {
         await page.evaluate(`document.getElementById(${JSON.stringify(action + 'Btn')}).click()`);
@@ -376,6 +384,111 @@ test('HKPM activates with a simulated security key, then encrypts and decrypts',
 
     await chooseMode('standard');
     assertNoPageErrors('in HKPM mode');
+});
+
+// ── QR codes (Phase 3) ───────────────────────────────────────────────────────
+
+// Builds the QR code for `text` at `level` with the bundled library, without drawing it.
+// Returns its version (1 to 40), or the error message if the library refuses.
+const qrVersion = (text, level) => page.evaluate(`(() => {
+    const code = new QRCode(document.createElement('div'), { width: 64, height: 64, correctLevel: QRCode.CorrectLevel[${JSON.stringify(level)}] });
+    code._oDrawing = { draw() {}, clear() {} };
+    code.makeImage = () => {};
+    try { code.makeCode(${JSON.stringify(text)}); return code._oQRCode.typeNumber; } catch (error) { return String(error.message); }
+})()`);
+
+test('QR codes: the limits written in qr.js are the bundled library\'s real limits', { skip }, async () => {
+    const bytes = count => 'a'.repeat(count);
+    // Level M: version 15 holds 409 bytes; the library takes up to 2,328 and no more.
+    assert.equal(await qrVersion(bytes(409), 'M'), 15);
+    assert.equal(await qrVersion(bytes(410), 'M'), 16);
+    assert.equal(await qrVersion(bytes(2328), 'M'), 40);
+    assert.equal(typeof await qrVersion(bytes(2329), 'M'), 'string', 'level M refuses 2,329 bytes');
+    // Level L: fewer squares for the same data, and up to 2,950 bytes.
+    assert.equal(await qrVersion(bytes(410), 'L'), 13);
+    assert.equal(await qrVersion(bytes(2950), 'L'), 40);
+    assert.equal(typeof await qrVersion(bytes(2951), 'L'), 'string', 'level L refuses 2,951 bytes');
+    // Level H, used up to v1.1: 1,270 bytes at most, and a gap from 192 to 217 bytes.
+    assert.equal(await qrVersion(bytes(1270), 'H'), 40);
+    assert.equal(typeof await qrVersion(bytes(1271), 'H'), 'string');
+    assert.equal(await qrVersion(bytes(191), 'H'), 14);
+    for (const count of [192, 200, 217]) assert.match(await qrVersion(bytes(count), 'H'), /code length overflow/, `level H at ${count} bytes`);
+    assert.equal(await qrVersion(bytes(218), 'H'), 16);
+    // The app's own choice, for every size that used to fall in the gap.
+    const levels = await page.evaluate(`import('/js/modules/qr.js').then(({ QRModule }) => [192, 217, 409, 410, 2950, 2951].map(count => QRModule.errorCorrectionLevel(count)))`);
+    assert.deepEqual(levels, ['M', 'M', 'M', 'L', 'L', null]);
+    assertNoPageErrors('probing the QR library');
+});
+
+// Encrypts `message` in the current mode and presses QR. Returns what happened.
+async function encryptAndPressQR(message, fill = '') {
+    await switchTo('encrypt');
+    await page.evaluate(`(() => {
+        document.getElementById('key').value = ${JSON.stringify(KEY)};
+        document.getElementById('salt').value = ${JSON.stringify(SALT)};
+        ${fill};
+        document.getElementById('inputText').value = ${JSON.stringify(message)};
+        document.getElementById('outputText').value = '';
+        document.getElementById('qrModalPreview').innerHTML = '';
+        document.getElementById('processButton').click();
+    })()`);
+    const output = await page.waitFor(`!document.getElementById('processButton').hasAttribute('disabled') && document.getElementById('outputText').value`, 'encryption');
+    await page.evaluate(`document.getElementById('messageBox').textContent = ''; document.getElementById('generateQRBtn').click(); 1`);
+    // Either the dialog opens with a picture in it, or a message explains why not.
+    const outcome = await page.waitFor(
+        `document.querySelector('#qrModalPreview img')?.naturalWidth > 0 && bootstrap.Modal.getInstance(document.getElementById('qrModal'))?._isTransitioning === false ? 'code' : (document.getElementById('messageBox').textContent ? 'message' : '')`,
+        'a QR code or a message');
+    const result = {
+        outcome,
+        payload: await page.evaluate(`import('/js/modules/qr.js').then(({ QRModule }) => QRModule.createQRPayload('encrypt', ${JSON.stringify(output)}, sessionStorage.getItem('stealthMode') === 'true'))`),
+        message: await page.evaluate(`document.getElementById('messageBox').textContent`),
+        dialogOpen: await page.evaluate(`document.getElementById('qrModal').classList.contains('show')`),
+    };
+    if (result.dialogOpen) {
+        await page.evaluate(`bootstrap.Modal.getInstance(document.getElementById('qrModal')).hide()`);
+        await page.waitFor(`!document.getElementById('qrModal').classList.contains('show') && bootstrap.Modal.getInstance(document.getElementById('qrModal'))._isTransitioning === false`, 'the QR dialog to close');
+    }
+    return result;
+}
+
+const RUSSIAN_500 = 'Съешь же ещё этих мягких французских булок, да выпей чаю. '.repeat(10).slice(0, 500);
+const JAPANESE_500 = 'いろはにほへと、ちりぬるを。わかよたれそ、つねならむ。日本語の文章です。'.repeat(16).slice(0, 500);
+
+test('QR codes: 500-character Russian and Japanese messages produce a code', { skip }, async () => {
+    await chooseMode('standard');
+    // [message, payload bytes, level, QR version]; v1.1 could not make any of the last three.
+    const cases = [
+        ['x'.repeat(40), 115, 'M', 7],
+        ['x'.repeat(100), 195, 'M', 10],        // 192 to 217 bytes: level H used to throw here
+        [RUSSIAN_500, 1260, 'L', 25],
+        [JAPANESE_500, 2062, 'L', 33],
+    ];
+    for (const [message, bytes, level, version] of cases) {
+        const result = await encryptAndPressQR(message);
+        assert.equal(result.outcome, 'code', `${bytes} bytes: ${result.message}`);
+        assert.equal(result.payload.length, bytes);
+        assert.equal(await qrVersion(result.payload, level), version, `${bytes} bytes at level ${level}`);
+    }
+    assertNoPageErrors('making QR codes');
+});
+
+test('QR codes: a payload no code can hold gets an explanation, not an empty dialog', { skip }, async () => {
+    // 500 Japanese characters in HKPM come to 2,985 bytes; the largest QR code holds 2,950.
+    const publicKey = await activateHkpm();
+    const fill = `document.getElementById('hkRecipientKeyInput').value = ${JSON.stringify(publicKey)}`;
+    const tooLong = await encryptAndPressQR(JAPANESE_500, fill);
+    assert.equal(tooLong.payload.length, 2985);
+    assert.equal(tooLong.outcome, 'message');
+    assert.equal(tooLong.message, 'This message is too long for a QR code. Use Payload or Copy to send it as text instead.');
+    assert.equal(tooLong.dialogOpen, false, 'the QR dialog stays closed');
+
+    // The same in Russian fits (1,913 bytes, version 32).
+    const fits = await encryptAndPressQR(RUSSIAN_500, fill);
+    assert.equal(fits.outcome, 'code', fits.message);
+    assert.equal(await qrVersion(fits.payload, 'L'), 32);
+
+    await chooseMode('standard');
+    assertNoPageErrors('with a payload too long for a QR code');
 });
 
 // v1.1 decodes with the browser's own atob(), so whether an installed v1.1 copy can read
