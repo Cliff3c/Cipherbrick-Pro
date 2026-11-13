@@ -216,3 +216,64 @@ test('1.2 leniency does not accept damaged or foreign data', async () => {
         await assert.rejects(openShareString(recipient, text), /Invalid share string format/, JSON.stringify(text.slice(0, 40)));
     }
 });
+
+// ── 1.3 Standard-mode password messages ─────────────────────────────────────
+
+// Applies one kind of damage to a password-mode ciphertext, with or without its CB2: marker.
+function damagedCiphertext(ciphertext, damage) {
+    const marker = ciphertext.match(/^CB\d+:/i)?.[0] ?? '';
+    return marker + damage('.'.repeat(6) + ciphertext.slice(marker.length));   // the damage functions skip a 6-character label
+}
+
+test('1.3 Standard-mode output has no "=" padding, whatever the message length', async () => {
+    const lengthsSeen = new Set();
+    for (const message of MESSAGES.slice(0, 6)) {
+        const ciphertext = await current.CryptoModule.encrypt('key', 'salt', message, false);
+        assert.match(ciphertext, /^CB2:[A-Za-z0-9+/]+$/, 'marker, then base64 with no padding');
+        lengthsSeen.add(ciphertext.slice(4).length % 4);
+        assert.equal(await current.CryptoModule.decrypt('key', 'salt', ciphertext, false), message, 'unpadded');
+        assert.equal(await current.CryptoModule.decrypt('key', 'salt', 'CB2:' + padded(ciphertext.slice(4)), false), message, 'padded, as v1.1 wrote it');
+    }
+    assert.deepEqual([...lengthsSeen].sort(), [0, 2, 3], 'covered bodies that v1.1 would have padded with 0, 2 and 1 "="');
+});
+
+test('1.3 Standard-mode messages survive paste damage (frozen legacy and CB2: vectors, and new output)', async () => {
+    const cases = vectors.password.filter(v => v.mode === 'standard' && v.name.match(/ascii|unicode|one/));
+    assert.equal(cases.length, 6);
+    assert.ok(cases.some(v => v.ciphertext.endsWith('=')) && cases.some(v => !v.ciphertext.endsWith('=')), 'padded and unpadded vectors');
+    cases.push({ key: 'k', salt: 's', plaintext: 'new output', ciphertext: await current.CryptoModule.encrypt('k', 's', 'new output', false) });
+
+    for (const { key, salt, plaintext, ciphertext } of cases) {
+        for (const [name, damage] of Object.entries(DAMAGE)) {
+            assert.equal(await current.CryptoModule.decrypt(key, salt, damagedCiphertext(ciphertext, damage), false), plaintext, `${name}: ${ciphertext.slice(0, 12)}…`);
+        }
+        assert.equal(await current.CryptoModule.decrypt(key, salt, ` \n${ciphertext}\n `, false), plaintext, 'surrounding whitespace');
+    }
+});
+
+test('1.3 a marker in lowercase or followed by a space is still read', async () => {
+    const v = vectors.password.find(v => v.name === 'CB2 standard unicode');
+    assert.equal(await current.CryptoModule.decrypt(v.key, v.salt, 'cb2:' + v.ciphertext.slice(4), false), v.plaintext);
+    assert.equal(await current.CryptoModule.decrypt(v.key, v.salt, 'CB2: ' + v.ciphertext.slice(4) + ' 0 in', false), v.plaintext);
+});
+
+test('1.3 leniency does not weaken authentication', async () => {
+    const v = vectors.password.find(v => v.name === 'CB2 standard ascii');
+    const body = v.ciphertext.slice(4);
+    const flipped = body.slice(0, 20) + (body[20] === 'A' ? 'B' : 'A') + body.slice(21);
+    for (const text of ['CB2:' + flipped, 'CB2:' + body.slice(0, -4), 'CB2:' + body.slice(1), 'CB2:', 'CB2:====', 'CB2:' + body + body]) {
+        await assert.rejects(current.CryptoModule.decrypt(v.key, v.salt, text, false), undefined, text.slice(0, 30));
+    }
+    await assert.rejects(current.CryptoModule.decrypt('wrong key', v.salt, v.ciphertext, false));
+    await assert.rejects(current.CryptoModule.decrypt(v.key, v.salt, 'CB3:' + body, false), { code: current.CryptoModule.UNSUPPORTED_VERSION });
+});
+
+test('1.3 a long Standard-mode message wrapped across lines is still read (as in v1.1)', async () => {
+    for (const v of vectors.password.filter(v => v.mode === 'standard' && v.name.endsWith('max'))) {
+        for (const name of ['wrapped at 76 characters', 'wrapped with CRLF and indentation']) {
+            const wrapped = damagedCiphertext(v.ciphertext, DAMAGE[name]);
+            assert.ok(wrapped.split('\n').length > 5, 'the text really is wrapped');
+            assert.equal(await current.CryptoModule.decrypt(v.key, v.salt, wrapped, false), v.plaintext, `${v.name}, ${name}`);
+        }
+    }
+});

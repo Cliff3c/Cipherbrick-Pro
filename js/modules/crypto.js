@@ -1,4 +1,6 @@
 // /js/modules/crypto.js
+import { stripPadding, base64Candidates, base64ToBytes } from './base64.js';
+
 // Password-mode ciphertext format versions.
 //
 //   v1: <body>         PBKDF2-SHA256, 100,000 iterations (no marker; every message before v2)
@@ -6,6 +8,10 @@
 //
 // <body> is unchanged between versions: base64(iv[12] || AES-256-GCM ciphertext+tag),
 // with the base64 salt interleaved in Simple (stealth) mode.
+//
+// Standard-mode bodies are written without "=" padding (since v1.2) and read with or
+// without it; see base64.js for why. Simple-mode bodies keep their "=" characters:
+// they belong to the interleaved salt as well as the ciphertext, and the positions matter.
 //
 // The marker is not authenticated separately and does not need to be: the iteration
 // count feeds the key, so a ciphertext relabelled to another version fails the GCM tag.
@@ -71,29 +77,40 @@ export class CryptoModule {
         combined.set(new Uint8Array(ciphertext), iv.length);
 
         const base64Cipher = btoa(String.fromCharCode(...combined));
-        const body = simpleMode ? this.sprinkleSaltIntoCipher(base64Cipher, saltBytes) : base64Cipher;
+        const body = simpleMode ? this.sprinkleSaltIntoCipher(base64Cipher, saltBytes) : stripPadding(base64Cipher);
         return `CB${ENCRYPT_VERSION}:${body}`;
     }
 
     static async decrypt(keyStr, saltStr, data, simpleMode) {
         const { version, body } = this.parseVersion(data);
-        let saltBytes, cipherTextClean;
+        const keyMaterial = await this.getKeyMaterial(keyStr);
 
         if (simpleMode) {
-            const extracted = this.extractSaltAndCipher(body);
-            saltBytes = extracted.salt;
-            cipherTextClean = extracted.cleanCipher;
-        } else {
-            saltBytes = new TextEncoder().encode(saltStr);
-            cipherTextClean = body;
+            const { salt, cleanCipher } = this.extractSaltAndCipher(body);
+            const key = await this.deriveKey(keyMaterial, salt, version);
+            return this.decryptBody(key, cleanCipher);
         }
 
-        const raw = Uint8Array.from(atob(cipherTextClean), c => c.charCodeAt(0));
+        // Standard mode. The key does not depend on the body, so it is derived once and
+        // each reading of the pasted text (see base64Candidates) costs only an AES-GCM
+        // attempt. A wrong reading cannot decrypt: the GCM tag would not verify.
+        const key = await this.deriveKey(keyMaterial, new TextEncoder().encode(saltStr), version);
+        let failure;
+        for (const candidate of base64Candidates(body)) {
+            try {
+                return await this.decryptBody(key, candidate);
+            } catch (err) {
+                failure = err;
+            }
+        }
+        throw failure;
+    }
+
+    // Decrypts base64(iv[12] || ciphertext+tag), padded or not, with an already derived key.
+    static async decryptBody(key, base64Body) {
+        const raw = base64ToBytes(base64Body);
         const iv = raw.slice(0, 12);
         const ciphertext = raw.slice(12);
-
-        const keyMaterial = await this.getKeyMaterial(keyStr);
-        const key = await this.deriveKey(keyMaterial, saltBytes, version);
         const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
         return new TextDecoder().decode(decrypted);
     }
