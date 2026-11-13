@@ -4,7 +4,7 @@
 // Fallback: WebAuthn presence verification + software ECDH (ephemeral key per session)
 
 import { p256PublicPoint } from './p256.js';
-import { stripPadding } from './base64.js';
+import { stripPadding, base64Candidates, base64ToBinaryString } from './base64.js';
 
 export class HardwareKeyModule {
     // Private fields — key material never leaves memory
@@ -239,9 +239,9 @@ export class HardwareKeyModule {
         const outputField = document.getElementById('outputText');
         const runBtn = document.getElementById('processButton');
 
-        // Normalize prefix to uppercase — iOS autocorrect can lowercase 'CBHK1:' on paste
-        const rawInput = inputField?.value.trim() || '';
-        const cbhk1String = rawInput.slice(0, 6).toUpperCase() + rawInput.slice(6);
+        // The label is matched in any letter case (iOS autocorrect can lowercase 'CBHK1:' on paste).
+        // #parsePayload deals with whatever else pasting did to the text.
+        const cbhk1String = inputField?.value.trim() || '';
 
         UIModule.showMessage('', 'info', 0);
 
@@ -249,7 +249,7 @@ export class HardwareKeyModule {
             UIModule.showMessage(this.i18n.hk_no_payload || 'Please paste the encrypted payload to decrypt.', 'warning');
             return;
         }
-        if (!cbhk1String.startsWith('CBHK1:')) {
+        if (!HardwareKeyModule.#PAYLOAD_LABEL.test(cbhk1String)) {
             UIModule.showMessage(this.i18n.hk_invalid_payload || 'Invalid payload format — expected a CBHK1 encrypted string.', 'warning');
             return;
         }
@@ -650,21 +650,23 @@ export class HardwareKeyModule {
 
     // ── Payload parsing ───────────────────────────────────────────────────────
 
+    static #PAYLOAD_LABEL = /^CBHK1:/i;
+
+    // Reads a pasted CBHK1 string. Tolerates what copying and pasting does to it: a
+    // lowercased label, surrounding whitespace, missing "=" padding, line wrapping, and
+    // text added after the payload (see base64Candidates).
     #parsePayload(cbhk1String) {
-        if (!cbhk1String.startsWith('CBHK1:')) {
+        const text = String(cbhk1String).trim();
+        if (!HardwareKeyModule.#PAYLOAD_LABEL.test(text)) {
             throw new Error('hk_invalid_payload');
         }
-        try {
-            const json = atob(cbhk1String.slice(6));
-            const parsed = JSON.parse(json);
-            if (parsed.version !== 'CBHK1' || !parsed.senderPublicKey || !parsed.encrypted) {
-                throw new Error('hk_invalid_payload');
-            }
-            return parsed;
-        } catch (err) {
-            if (err.message === 'hk_invalid_payload') throw err;
-            throw new Error('hk_invalid_payload');
+        for (const candidate of base64Candidates(text.slice(6))) {
+            try {
+                const parsed = JSON.parse(base64ToBinaryString(candidate));
+                if (parsed.version === 'CBHK1' && parsed.senderPublicKey && parsed.encrypted) return parsed;
+            } catch { /* not this reading; try the next */ }
         }
+        throw new Error('hk_invalid_payload');
     }
 
     // ── UI helpers ────────────────────────────────────────────────────────────

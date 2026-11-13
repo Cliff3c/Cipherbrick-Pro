@@ -7,7 +7,7 @@ import './helpers/browser-env.js';
 import { activateHardwareKey, makeWizard, generateWizardKeys, createShareString, openShareString, b64ToBytes } from './helpers/harness.js';
 import { vectors } from './helpers/vectors.js';
 import * as current from './helpers/current-modules.js';
-import { stripPadding } from '../js/modules/base64.js';
+import { stripPadding, base64Candidates, base64ToBytes } from '../js/modules/base64.js';
 
 const { hardwareKey: hkVectors, keyShare } = vectors;
 // Message lengths 1..12 make the outer base64 end in every possible way (0, 1 or 2 "=" before v1.2).
@@ -107,4 +107,112 @@ test('1.1 frozen v1.1 strings (padded) still open', async () => {
     }
     const recipient = await makeWizard(current, keyShare.recipient);
     assert.deepEqual(await openShareString(recipient, keyShare.shareString), { key: keyShare.key, salt: keyShare.salt });
+});
+
+// ── 1.2 Lenient reading of CBHK1 and CBKS1 ──────────────────────────────────
+
+test('1.2 base64Candidates: the readings of a pasted string', () => {
+    assert.deepEqual(base64Candidates('QUJD'), ['QUJD']);
+    assert.deepEqual(base64Candidates('  QUI=\n'), ['QUI']);
+    assert.deepEqual(base64Candidates('QUI= 0 in'), ['QUI']);
+    assert.deepEqual(base64Candidates('QUI=0 in'), ['QUI']);
+    assert.deepEqual(base64Candidates('QQ==garbage=='), ['QQ']);
+    assert.deepEqual(base64Candidates('QUJD 0 in'), ['QUJD', 'QUJD0in'], 'added text or a wrapped line: both readings');
+    assert.deepEqual(base64Candidates('QUJD\nREVG\n'), ['QUJD', 'QUJDREVG']);
+    assert.deepEqual(base64Candidates('QUJD\r\n  REVG=='), ['QUJD', 'QUJDREVG']);
+    assert.deepEqual(base64Candidates(''), ['']);
+    assert.deepEqual(base64Candidates('=='), ['']);
+    assert.deepEqual(base64Candidates('?!'), ['']);
+});
+
+test('1.2 base64ToBytes reads padded and unpadded text and rejects impossible lengths', () => {
+    assert.deepEqual([...base64ToBytes('QUI=')], [65, 66]);
+    assert.deepEqual([...base64ToBytes('QUI')], [65, 66]);
+    assert.deepEqual([...base64ToBytes('QQ')], [65]);
+    assert.deepEqual([...base64ToBytes('')], []);
+    assert.throws(() => base64ToBytes('QUJDR'), 'a single leftover character cannot be base64');
+    assert.throws(() => base64ToBytes('QU JD'), 'whitespace is the caller\'s job');
+});
+
+// Everything a phone or a messaging app is known or likely to do to a pasted string.
+// `text` is a complete string; each entry returns a damaged copy that must still be read.
+const DAMAGE = {
+    'iOS Math Results after "=" ("= 0 in")': text => `${padded(text.slice(6)).replace(/=*$/, '=')} 0 in`,
+    'iOS Math Results with no space ("=0 in")': text => `${padded(text.slice(6)).replace(/=*$/, '=')}0 in`,
+    'trailing newline': text => `${text.slice(6)}\n`,
+    'trailing CRLF': text => `${text.slice(6)}\r\n`,
+    'trailing spaces': text => `${text.slice(6)}   `,
+    'leading and trailing whitespace': text => `${text.slice(6)} \t\n`,
+    'text added after a space': text => `${stripPadding(text.slice(6))} 0 in`,
+    'padding then a sentence': text => `${padded(text.slice(6))} sent from my phone`,
+    'wrapped at 76 characters': text => text.slice(6).match(/.{1,76}/g).join('\n'),
+    'wrapped with CRLF and indentation': text => text.slice(6).match(/.{1,64}/g).join('\r\n  '),
+};
+// The damage functions work on the part after the 6-character label; put a label back.
+const damaged = (text, damage, label = text.slice(0, 6)) => label + damage(text);
+
+test('1.2 CBHK1 strings survive paste damage', async () => {
+    const alice = await activateHardwareKey(current, b64ToBytes(hkVectors.sender.prfOutput));
+    const bob = await activateHardwareKey(current, b64ToBytes(hkVectors.recipient.prfOutput));
+    // Frozen v1.1 payloads (0, 1 and 2 "=") and fresh unpadded ones.
+    const cases = hkVectors.messages.map(vector => ({ payload: vector.payload, plaintext: vector.plaintext }));
+    for (const plaintext of ['a', 'Meet at 0900.', 'Привет 你好 🔐', 'x'.repeat(500)]) {
+        cases.push({ payload: await alice.encryptMessage(hkVectors.recipient.publicKey, plaintext), plaintext });
+    }
+    for (const { payload, plaintext } of cases) {
+        for (const [name, damage] of Object.entries(DAMAGE)) {
+            const result = await bob.decryptMessage(damaged(payload, damage));
+            assert.equal(result.plaintext, plaintext, name);
+            assert.equal(result.senderPublicKey, hkVectors.sender.publicKey, name);
+        }
+        assert.equal((await bob.decryptMessage(`  ${payload}  `)).plaintext, plaintext, 'whitespace before the label');
+        assert.equal((await bob.decryptMessage(damaged(payload, DAMAGE['trailing newline'], 'cbhk1:'))).plaintext, plaintext, 'lowercase label');
+        assert.equal((await bob.decryptMessage(damaged(payload, DAMAGE['trailing newline'], 'Cbhk1:'))).plaintext, plaintext, 'capitalised label');
+    }
+});
+
+test('1.2 the exact string from the bug report is read', async () => {
+    const bob = await activateHardwareKey(current, b64ToBytes(hkVectors.recipient.prfOutput));
+    const vector = hkVectors.messages.find(message => message.payload.endsWith('In0='));
+    assert.ok(vector, 'a frozen payload ends in "In0="');
+    assert.equal((await bob.decryptMessage(`${vector.payload} 0 in`)).plaintext, vector.plaintext);
+    assert.equal((await bob.decryptMessage(`${vector.payload}0 in`)).plaintext, vector.plaintext);
+});
+
+test('1.2 CBKS1 share strings survive paste damage', async () => {
+    const recipient = await makeWizard(current, keyShare.recipient);
+    const sender = await makeWizard(current, await generateWizardKeys(current));
+    const fresh = await createShareString(sender, keyShare.recipient.publicKey);
+    const cases = [
+        { shareString: keyShare.shareString, expected: { key: keyShare.key, salt: keyShare.salt } },   // frozen v1.1
+        { shareString: fresh.shareString, expected: { key: fresh.key, salt: fresh.salt } },
+    ];
+    for (const { shareString, expected } of cases) {
+        for (const [name, damage] of Object.entries(DAMAGE)) {
+            assert.deepEqual(await openShareString(recipient, damaged(shareString, damage)), expected, name);
+        }
+        assert.deepEqual(await openShareString(recipient, `\n ${shareString}\n`), expected, 'whitespace before the label');
+        assert.deepEqual(await openShareString(recipient, damaged(shareString, DAMAGE['trailing spaces'], 'cbks1:')), expected, 'lowercase label');
+    }
+});
+
+test('1.2 leniency does not accept damaged or foreign data', async () => {
+    const bob = await activateHardwareKey(current, b64ToBytes(hkVectors.recipient.prfOutput));
+    const payload = hkVectors.messages[0].payload;
+    const invalid = [
+        '', 'CBHK1:', 'CBHK1: ', 'CBHK1:=', 'CBHK1:====', 'CBHK1:not base64 at all', 'CBHK2:' + payload.slice(6),
+        payload.slice(0, 80),                       // truncated
+        payload.slice(0, 6) + payload.slice(7),     // one character lost
+        'CBHK1:' + btoa('null'), 'CBHK1:' + btoa('{}'), 'CBHK1:' + btoa('{"version":"CBHK1"}'),
+        keyShare.shareString,                       // a CBKS1 string is not a CBHK1 payload
+        'CBHK1:' + keyShare.shareString.slice(6),   // nor is its body under the other label
+    ];
+    for (const text of invalid) {
+        await assert.rejects(bob.decryptMessage(text), /hk_invalid_payload/, JSON.stringify(text.slice(0, 40)));
+    }
+
+    const recipient = await makeWizard(current, keyShare.recipient);
+    for (const text of ['CBKS1:', 'CBKS1:====', 'CBKS1:' + btoa('null'), 'CBKS1:' + btoa('{}'), keyShare.shareString.slice(0, 60), payload]) {
+        await assert.rejects(openShareString(recipient, text), /Invalid share string format/, JSON.stringify(text.slice(0, 40)));
+    }
 });

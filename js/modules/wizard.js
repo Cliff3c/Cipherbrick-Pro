@@ -1,7 +1,7 @@
 // /js/modules/wizard.js
 import { UIModule } from './ui.js';
 import { ClipboardModule } from './clipboard.js';
-import { stripPadding } from './base64.js';
+import { stripPadding, base64Candidates, base64ToBinaryString } from './base64.js';
 
 export class WizardModule {
     constructor(app) {
@@ -532,37 +532,40 @@ export class WizardModule {
         }
     }
 
+    // Reads a pasted CBKS1 share string; returns its envelope, or null if it is not one.
+    // Tolerates what copying and pasting does to it: a lowercased label, surrounding
+    // whitespace, missing "=" padding, line wrapping, and text added after the string
+    // (see base64Candidates).
+    parseShareString(shareString) {
+        const text = String(shareString).trim();
+        if (!/^CBKS1:/i.test(text)) return null;
+        for (const candidate of base64Candidates(text.slice(6))) {
+            try {
+                const parsed = JSON.parse(base64ToBinaryString(candidate));
+                if (parsed.senderPublicKey && parsed.encrypted) return parsed;
+            } catch { /* not this reading; try the next */ }
+        }
+        return null;
+    }
+
     async handleDecryptShareString() {
         try {
             const shareStringEl = document.getElementById('receivedShareString');
-            const rawShare = shareStringEl?.value.trim() || '';
-            const shareString = rawShare.slice(0, 6).toUpperCase() + rawShare.slice(6);
+            const shareString = shareStringEl?.value.trim() || '';
 
             if (!shareString) {
                 this.showError(this.i18n.wizard_paste_share_string_received || 'Please paste the share string you received');
                 return;
             }
 
-            if (!shareString.startsWith('CBKS1:')) {
-                this.showError(this.i18n.wizard_invalid_share_format || 'Invalid share string format');
-                return;
-            }
-
-            let parsed;
-            try {
-                parsed = JSON.parse(atob(shareString.substring(6)));
-            } catch {
+            const parsed = this.parseShareString(shareString);
+            if (!parsed) {
                 this.showError(this.i18n.wizard_invalid_share_format || 'Invalid share string format');
                 return;
             }
 
             const senderPubB64 = parsed.senderPublicKey;
             const encryptedPayload = parsed.encrypted;
-
-            if (!senderPubB64 || !encryptedPayload) {
-                this.showError(this.i18n.wizard_invalid_share_format || 'Invalid share string format');
-                return;
-            }
 
             const senderPublicKey = await this.app.keyx.importPublicKeyAuto(senderPubB64);
             const sharedSecret = await this.app.keyx.deriveSharedSecret(this.state.keyPair.privateKey, senderPublicKey);
