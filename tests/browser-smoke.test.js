@@ -149,6 +149,21 @@ test('the message box switches off keyboard corrections in decrypt mode only', {
     assertNoPageErrors('while switching modes');
 });
 
+test('the strength meter rates keys as they are typed', { skip }, async () => {
+    const rate = key => page.evaluate(`(() => {
+        const field = document.getElementById('key');
+        field.value = ${JSON.stringify(key)};
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        const bar = document.getElementById('keyStrengthBar');
+        return [document.getElementById('keyStrengthText').textContent, ['weak', 'moderate', 'strong'].filter(name => bar.classList.contains(name)).join(' '), bar.style.width];
+    })()`);
+    assert.deepEqual(await rate('password123'), ['Weak', 'weak', '25%']);
+    assert.deepEqual(await rate('Tr0ub4dor&3xx'), ['Moderate', 'moderate', '60%']);
+    assert.deepEqual(await rate(KEY), ['Strong', 'strong', '100%']);
+    assert.deepEqual(await rate(''), ['–', 'weak', '0%']);
+    assertNoPageErrors('while typing keys');
+});
+
 test('Standard mode encrypts and decrypts through the page', { skip }, async () => {
     const ciphertext = await encryptThenDecrypt('standard');
     assert.doesNotMatch(ciphertext, /=/, 'no "=" padding in Standard-mode output');

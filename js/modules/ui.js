@@ -57,19 +57,18 @@ export class UIModule {
         // Reset bar classes
         strengthBar.classList.remove("weak", "moderate", "strong");
 
-        let strength = result.strength;
-        if (strength === "–") {
-            strengthBar.classList.add("weak");
-        } else if (strength === "Weak") {
-            strengthBar.classList.add("weak");
-        } else if (strength === "Moderate") {
-            strengthBar.classList.add("moderate");
-        } else {
-            strengthBar.classList.add("strong");
-        }
+        // result.level is an identifier ('none', 'weak', 'moderate', 'strong'), never shown as is.
+        const level = result.level;
+        strengthBar.classList.add(level === "none" ? "weak" : level);
 
-        strengthText.setAttribute("data-i18n", `strength_${strength.toLowerCase()}`);
-        strengthText.textContent = i18nStrings[`strength_${strength.toLowerCase()}`] || strength;
+        if (level === "none") {
+            strengthText.setAttribute("data-i18n", "");
+            strengthText.textContent = "–";
+        } else {
+            const fallback = { weak: "Weak", moderate: "Moderate", strong: "Strong" };
+            strengthText.setAttribute("data-i18n", `strength_${level}`);
+            strengthText.textContent = i18nStrings[`strength_${level}`] || fallback[level];
+        }
 
         strengthBar.style.width = `${result.percent}%`;
     }

@@ -1104,8 +1104,8 @@ export class CipherBrickApp {
         if (!inputValidation.isValid) { UIModule.showMessage(inputValidation.errors.join(', '), "warning"); return; }
 
         if (mode === "encrypt") {
-            const { strength } = ValidationModule.calculateKeyStrength(key);
-            if (strength === "Weak") {
+            const { level } = ValidationModule.calculateKeyStrength(key);
+            if (level === "weak") {
                 const confirmed = await this.#promptWeakKey();
                 if (!confirmed) return;
             }
