@@ -1,4 +1,5 @@
 // /js/modules/keyexchange.js
+import { base64Candidates, base64ToBytes } from './base64.js';
 
 export class KeyExchangeModule {
     constructor(app) {
@@ -92,9 +93,29 @@ export class KeyExchangeModule {
         return btoa(String.fromCharCode(...new Uint8Array(spki)));
     }
 
-    async importPublicKeyAuto(base64) {
-        const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+    // Reads a pasted public key (SPKI or raw point). Returns the key together with its
+    // clean, padded base64, so callers that keep or embed the text never keep what a
+    // paste added to it. Public keys are still written with "=" padding, so an iPhone
+    // can append text to one ("…AQ== 0 in"); see base64Candidates for what is tolerated.
+    async readPublicKey(text) {
+        let failure = new Error('Invalid public key');
+        for (const candidate of base64Candidates(text)) {
+            try {
+                const bytes = base64ToBytes(candidate);
+                const key = await this.importPublicKeyBytes(bytes);
+                return { key, base64: btoa(String.fromCharCode(...bytes)) };
+            } catch (err) {
+                failure = err;
+            }
+        }
+        throw failure;
+    }
 
+    async importPublicKeyAuto(base64) {
+        return (await this.readPublicKey(base64)).key;
+    }
+
+    async importPublicKeyBytes(bytes) {
         // Try SPKI first (most interoperable)
         try {
             return await this.crypto.subtle.importKey(
@@ -116,15 +137,30 @@ export class KeyExchangeModule {
         );
     }
 
+    // Reads a pasted PKCS8 private key with the same tolerance as readPublicKey.
+    // Returns the key and its clean, padded base64.
+    async readPrivateKeyPkcs8(text) {
+        let failure = new Error('Invalid private key');
+        for (const candidate of base64Candidates(text)) {
+            try {
+                const bytes = base64ToBytes(candidate);
+                const key = await this.crypto.subtle.importKey(
+                    "pkcs8",
+                    bytes,
+                    { name: "ECDH", namedCurve: "P-256" },
+                    true,
+                    ["deriveKey", "deriveBits"]
+                );
+                return { key, base64: btoa(String.fromCharCode(...bytes)) };
+            } catch (err) {
+                failure = err;
+            }
+        }
+        throw failure;
+    }
+
     async importPrivateKeyPkcs8(base64) {
-        const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
-        return await this.crypto.subtle.importKey(
-            "pkcs8",
-            bytes,
-            { name: "ECDH", namedCurve: "P-256" },
-            true,
-            ["deriveKey", "deriveBits"]
-        );
+        return (await this.readPrivateKeyPkcs8(base64)).key;
     }
 
     async exportPrivateKeyPkcs8(privateKey) {

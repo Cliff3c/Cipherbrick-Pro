@@ -410,12 +410,14 @@ export class WizardModule {
                 return;
             }
 
-            const privateKey = await this.app.keyx.importPrivateKeyPkcs8(privKeyB64);
-            const publicKey = await this.app.keyx.importPublicKeyAuto(pubKeyB64);
+            const privateKey = await this.app.keyx.readPrivateKeyPkcs8(privKeyB64);
+            const publicKey = await this.app.keyx.readPublicKey(pubKeyB64);
 
-            this.state.keyPair = { privateKey, publicKey };
-            this.state.publicKeyB64 = pubKeyB64;
-            this.state.privateKeyB64 = privKeyB64;
+            // Keep the clean base64, not the pasted text: the public key is embedded in every
+            // share string, and both are written to the exported key file.
+            this.state.keyPair = { privateKey: privateKey.key, publicKey: publicKey.key };
+            this.state.publicKeyB64 = publicKey.base64;
+            this.state.privateKeyB64 = privateKey.base64;
 
             this.hideImportSection();
             this.saveKeysToSession();

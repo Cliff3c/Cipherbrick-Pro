@@ -3,7 +3,7 @@
 // answer, so v1.2 stops writing "=" padding where it can and reads damaged text leniently.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import './helpers/browser-env.js';
+import { env } from './helpers/browser-env.js';
 import { activateHardwareKey, makeWizard, generateWizardKeys, createShareString, openShareString, b64ToBytes } from './helpers/harness.js';
 import { vectors } from './helpers/vectors.js';
 import * as current from './helpers/current-modules.js';
@@ -346,4 +346,89 @@ test('1.4 leniency does not weaken authentication in Simple mode', async () => {
         await assert.rejects(current.CryptoModule.decrypt(v.key, v.salt, text, true), undefined, text.slice(0, 30));
     }
     await assert.rejects(current.CryptoModule.decrypt('wrong key', v.salt, v.ciphertext, true));
+});
+
+// ── 1.5 Public keys ─────────────────────────────────────────────────────────
+// Public keys are still written with "=" padding (their output is not changed in v1.2),
+// so they are the strings most exposed to iOS Math Results.
+
+const KEY_DAMAGE = {
+    'iOS Math Results after "=" ("= 0 in")': key => `${key} 0 in`,
+    'iOS Math Results with no space ("=0 in")': key => `${key}0 in`,
+    'trailing newline': key => `${key}\n`,
+    'surrounding whitespace': key => `  ${key} \r\n`,
+    'padding lost': key => stripPadding(key),
+    'padding lost and text added': key => `${stripPadding(key)} 0 in`,
+    'wrapped at 64 characters': key => key.match(/.{1,64}/g).join('\n'),
+};
+
+async function bothKeyFormats() {
+    const keyx = new current.KeyExchangeModule({});
+    const pair = await keyx.generateKeyPair();
+    const raw = await keyx.exportPublicKey(pair.publicKey);        // 88 characters, ends "="
+    const spki = await keyx.exportPublicKeySpki(pair.publicKey);   // 124 characters, ends "=="
+    assert.ok(raw.endsWith('=') && spki.endsWith('=='), 'both formats end in "="');
+    return { keyx, pair, raw, spki };
+}
+
+test('1.5 a damaged public key is read as the same key', async () => {
+    const { keyx, raw, spki } = await bothKeyFormats();
+    for (const key of [raw, spki]) {
+        for (const [name, damage] of Object.entries(KEY_DAMAGE)) {
+            const read = await keyx.readPublicKey(damage(key));
+            assert.equal(read.base64, key, `${name}: clean text returned`);
+            assert.equal(await keyx.exportPublicKey(read.key), raw, `${name}: same key`);
+            assert.equal(await keyx.exportPublicKey(await keyx.importPublicKeyAuto(damage(key))), raw, `${name}: importPublicKeyAuto`);
+        }
+    }
+});
+
+test('1.5 text that is not a P-256 public key is still rejected', async () => {
+    const { keyx, raw, spki } = await bothKeyFormats();
+    for (const text of ['', '   ', '====', 'hello', raw.slice(0, 40), spki.slice(0, 80), raw.slice(4), 'A' + raw, raw.replace(/^./, c => (c === 'B' ? 'C' : 'B'))]) {
+        await assert.rejects(keyx.importPublicKeyAuto(text), undefined, JSON.stringify(text.slice(0, 30)));
+    }
+});
+
+test('1.5 HKPM encrypts to a damaged recipient key', async () => {
+    const alice = await activateHardwareKey(current, b64ToBytes(hkVectors.sender.prfOutput));
+    const bob = await activateHardwareKey(current, b64ToBytes(hkVectors.recipient.prfOutput));
+    for (const [name, damage] of Object.entries(KEY_DAMAGE)) {
+        const payload = await alice.encryptMessage(damage(hkVectors.recipient.publicKey), 'to a pasted key');
+        assert.equal((await bob.decryptMessage(payload)).plaintext, 'to a pasted key', name);
+    }
+});
+
+test('1.5 the wizard makes a share string for a damaged recipient key', async () => {
+    const sender = await makeWizard(current, await generateWizardKeys(current));
+    const recipient = await makeWizard(current, keyShare.recipient);
+    for (const [name, damage] of Object.entries(KEY_DAMAGE)) {
+        const { shareString, key, salt } = await createShareString(sender, damage(keyShare.recipient.publicKey));
+        assert.deepEqual(await openShareString(recipient, shareString), { key, salt }, name);
+    }
+});
+
+test('1.5 keys imported into the wizard are stored clean, so share strings stay readable by v1.1', async () => {
+    const { keyx, pair, raw, spki } = await bothKeyFormats();
+    const privateKey = await keyx.exportPrivateKeyPkcs8(pair.privateKey);
+    const v11 = await import('./helpers/v1.1-modules.js');
+    const recipientKeys = await generateWizardKeys(current);
+
+    for (const publicKey of [raw, spki]) {
+        for (const [name, damage] of Object.entries(KEY_DAMAGE)) {
+            const wizard = new current.WizardModule({ i18nStrings: {}, keyx });
+            env.el('importPrivateKey').value = `${privateKey}\n`;
+            env.el('importPublicKey').value = damage(publicKey);
+            const errors = [];
+            wizard.showError = message => errors.push(message);
+            await wizard.handleImportKeys();
+            assert.deepEqual(errors, [], name);
+            assert.equal(wizard.state.publicKeyB64, publicKey, `${name}: public key stored without the damage`);
+            assert.equal(wizard.state.privateKeyB64, privateKey, `${name}: private key stored without the damage`);
+
+            const { shareString, key, salt } = await createShareString(wizard, recipientKeys.publicKey);
+            assert.equal(JSON.parse(atob(shareString.slice(6))).senderPublicKey, publicKey, `${name}: clean key embedded`);
+            assert.deepEqual(await openShareString(await makeWizard(v11, recipientKeys), shareString), { key, salt }, `${name}: v1.1 opens it`);
+        }
+    }
 });
