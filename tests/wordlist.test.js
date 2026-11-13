@@ -35,46 +35,43 @@ test('the word list is credited as the owner specified, in the file and in the R
 
 // The owner's requirement: lowercase words joined by single hyphens, with no spaces,
 // because iOS rewrites double spaces and double hyphens.
-test('passphrase format: lowercase words, single hyphens, nothing else', async () => {
-    // Every list word is lowercase letters, and four of them have one hyphen inside
-    // ("t-shirt"). None starts or ends with a hyphen, so joining can never make "--".
-    for (const word of WORDS) {
-        assert.match(word, /^[a-z]+(-[a-z]+)?$/, word);
-    }
-    for (let i = 0; i < 2000; i++) {
+test('passphrase format: six lowercase words, five single hyphens, nothing else', async () => {
+    for (let i = 0; i < 3000; i++) {
         const passphrase = await generatePassphrase();
-        assert.match(passphrase, /^[a-z]+(-[a-z]+)+$/, passphrase);
-        assert.ok(!passphrase.includes('--'), `double hyphen in ${passphrase}`);
-        assert.ok(!/\s/.test(passphrase), `whitespace in ${passphrase}`);
-        assert.equal(passphrase, passphrase.toLowerCase());
-        assert.equal(passphrase, passphrase.trim());
-        assert.ok(!passphrase.startsWith('-') && !passphrase.endsWith('-'));
+        assert.match(passphrase, /^[a-z]+(-[a-z]+){5}$/, passphrase);
+        const words = passphrase.split('-');
+        assert.equal(words.length, 6, passphrase);
+        for (const word of words) assert.ok(WORDS.includes(word), `"${word}" in "${passphrase}"`);
     }
-    // The unluckiest draw for hyphens: six of the words that contain one.
-    const worst = ['t-shirt', 'yo-yo', 'drop-down', 'felt-tip', 't-shirt', 'yo-yo'].join('-');
-    assert.match(worst, /^[a-z]+(-[a-z]+)+$/);
-    assert.ok(!worst.includes('--'));
+    assert.match(await generatePassphrase(3), /^[a-z]+(-[a-z]+){2}$/);
 });
 
-test('a generated passphrase is six words from the list, joined by hyphens', async () => {
-    assert.equal(PASSPHRASE_WORDS, 6);
+// The list is bundled unmodified, and four of its words contain a hyphen. The generator
+// draws again when it picks one, so a hyphen in a passphrase is always a separator.
+test('words that contain a hyphen are never used', async () => {
     const hyphenated = WORDS.filter(word => word.includes('-'));
-    assert.deepEqual(hyphenated, ['drop-down', 'felt-tip', 't-shirt', 'yo-yo'], 'the only list words that contain a hyphen');
-    for (let i = 0; i < 300; i++) {
-        const passphrase = await generatePassphrase();
-        assert.match(passphrase, /^[a-z]+(-[a-z]+){5,}$/);
-        // Take the words back out, allowing for the four hyphenated ones.
-        let rest = `${passphrase}-`;
-        let count = 0;
-        while (rest) {
-            const word = [...hyphenated, rest.slice(0, rest.indexOf('-'))].find(candidate => rest.startsWith(`${candidate}-`));
-            assert.ok(WORDS.includes(word), `"${word}" in "${passphrase}"`);
-            rest = rest.slice(word.length + 1);
-            count++;
-        }
-        assert.equal(count, 6, passphrase);
+    assert.deepEqual(hyphenated, ['drop-down', 'felt-tip', 't-shirt', 'yo-yo']);
+    assert.ok(WORDS.every(word => /^[a-z]+(-[a-z]+)?$/.test(word)), 'every list word is lowercase letters, with at most one hyphen inside');
+
+    // Force the unlucky draws: the picker is made to land on each hyphenated word first.
+    const indexes = hyphenated.map(word => WORDS.indexOf(word));
+    const real = crypto.getRandomValues;
+    const queue = [...indexes, WORDS.indexOf('abacus'), indexes[0], WORDS.indexOf('zoom')];
+    crypto.getRandomValues = array => { array[0] = queue.shift(); return array; };   // an index below 7,776 is used as it is
+    try {
+        assert.equal(await generatePassphrase(2), 'abacus-zoom');
+        assert.equal(queue.length, 0, 'every hyphenated word was drawn and thrown away');
+    } finally {
+        crypto.getRandomValues = real;
     }
-    assert.equal((await generatePassphrase(3)).split('-').length >= 3, true);
+
+    // Stated strength: 7,772 usable words, six independent choices.
+    const usable = WORDS.length - hyphenated.length;
+    assert.equal(usable, 7772);
+    assert.ok(Math.abs(6 * Math.log2(usable) - 77.54) < 0.01, `${(6 * Math.log2(usable)).toFixed(3)} bits`);
+    const source = read('js/modules/random.js');
+    assert.match(source, /7,772 equally likely words/);
+    assert.match(source, /6 x log2\(7772\) = 77\.5 bits/);
 });
 
 test('every word can come out, and passphrases differ', async () => {
@@ -86,7 +83,8 @@ test('every word can come out, and passphrases differ', async () => {
         for (const word of passphrase.split('-')) seen.add(word);
     }
     assert.equal(passphrases.size, 400);
-    assert.ok(seen.size > 1500, `2,400 draws from 7,776 words should give about 2,070 different words, saw ${seen.size}`);
+    assert.ok(seen.size > 1500, `2,400 draws from 7,772 words should give about 2,070 different words, saw ${seen.size}`);
+    assert.ok(![...seen].some(word => ['drop', 'down', 'felt', 'tip', 'shirt', 'yo'].includes(word) && !WORDS.includes(word)), 'no pieces of hyphenated words');
 });
 
 test('acceptance: a generated six-word passphrase is strong', async () => {

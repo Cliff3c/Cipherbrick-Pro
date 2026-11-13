@@ -209,7 +209,7 @@ async function generatePassphraseAndCheck() {
     await click('generatePassphraseBtn');
     await page.waitFor(`document.getElementById('key').value`, 'the passphrase');
     const result = await keyAndSalt();
-    assert.match(result.key, /^[a-z]+(-[a-z]+){5,}$/, 'six lower-case words joined by hyphens');
+    assert.match(result.key, /^[a-z]+(-[a-z]+){5}$/, 'six lowercase words joined by five single hyphens');
     assert.equal(result.keyShown, true, 'the passphrase is shown');
     assert.equal(result.strength, 'Strong');
     assert.match(result.message, /Key generated/);

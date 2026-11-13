@@ -55,14 +55,26 @@ export function generateStrongKey(length) {
     return shuffled([...required, ...rest]).join('');
 }
 
-// Number of words in a generated passphrase. Six words from a list of 7,776 give
-// 6 x log2(7776) = 77.5 bits, the usual recommendation for an offline-attack setting.
+// Number of words in a generated passphrase.
 export const PASSPHRASE_WORDS = 6;
 
-// Returns a passphrase of random words joined by hyphens, for example
-// "word-word-word-word-word-word". Words may repeat; each is an independent choice.
+// Returns a passphrase of random lowercase words joined by single hyphens, with no
+// spaces, for example "word-word-word-word-word-word". Words may repeat; each is an
+// independent choice.
+//
+// Four words of the list contain a hyphen themselves (drop-down, felt-tip, t-shirt,
+// yo-yo). The list is kept as published, and such a word is simply drawn again, so the
+// hyphens in a passphrase are always the separators and there are always wordCount - 1
+// of them. That leaves 7,772 equally likely words: six of them give
+// 6 x log2(7772) = 77.5 bits (77.55 with all 7,776).
+//
 // The word list (wordlist.js, about 60 KB) is loaded the first time this is called.
 export async function generatePassphrase(wordCount = PASSPHRASE_WORDS) {
     const { WORDS } = await import('./wordlist.js');
-    return Array.from({ length: wordCount }, () => randomPick(WORDS)).join('-');
+    const pickWord = () => {
+        let word;
+        do { word = randomPick(WORDS); } while (word.includes('-'));
+        return word;
+    };
+    return Array.from({ length: wordCount }, pickWord).join('-');
 }
