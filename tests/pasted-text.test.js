@@ -3,6 +3,7 @@
 // answer, so v1.2 stops writing "=" padding where it can and reads damaged text leniently.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { env } from './helpers/browser-env.js';
 import { activateHardwareKey, makeWizard, generateWizardKeys, createShareString, openShareString, b64ToBytes } from './helpers/harness.js';
 import { vectors } from './helpers/vectors.js';
@@ -431,4 +432,21 @@ test('1.5 keys imported into the wizard are stored clean, so share strings stay 
             assert.deepEqual(await openShareString(await makeWizard(v11, recipientKeys), shareString), { key, salt }, `${name}: v1.1 opens it`);
         }
     }
+});
+
+// ── 1.6 Fields that receive pasted ciphertext or keys ───────────────────────
+
+test('1.6 paste fields switch off autocorrect, autocapitalize and spellcheck', () => {
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    for (const id of ['pastedPayload', 'hkRecipientKeyInput', 'recipientPublicKey', 'receivedShareString', 'importPrivateKey', 'importPublicKey']) {
+        const tag = html.match(new RegExp(`<textarea[^>]*\\bid="${id}"[^>]*>`))?.[0];
+        assert.ok(tag, `#${id} is a textarea in index.html`);
+        assert.match(tag, /\bautocorrect="off"/, `#${id} autocorrect`);
+        assert.match(tag, /\bautocapitalize="none"/, `#${id} autocapitalize`);
+        assert.match(tag, /\bspellcheck="false"/, `#${id} spellcheck`);
+    }
+    // The message box is for prose in encrypt mode, so it must not carry them in the markup;
+    // app.js adds them in decrypt mode (checked in the browser smoke test).
+    const messageBox = html.match(/<textarea[^>]*\bid="inputText"[^>]*>/)[0];
+    assert.doesNotMatch(messageBox, /autocorrect|autocapitalize|spellcheck/);
 });

@@ -105,7 +105,7 @@
             <label class="form-label" data-i18n="hk_recipient_key_label" for="hkRecipientKeyInput">
               Recipient's Public Key
             </label>
-            <textarea class="form-control form-control-sm font-monospace" id="hkRecipientKeyInput" rows="2"
+            <textarea class="form-control form-control-sm font-monospace" id="hkRecipientKeyInput" autocorrect="off" autocapitalize="none" spellcheck="false" rows="2"
               data-i18n-placeholder="hk_recipient_key_placeholder"
               placeholder="Paste recipient's public key (base64)"></textarea>
           </div>
@@ -159,7 +159,7 @@
 
             <!-- Payload paste panel (hidden until Paste) -->
             <div id="payloadInputArea" class="mt-2" style="display:none;">
-              <textarea class="form-control mb-2" id="pastedPayload" data-i18n-placeholder="placeholder.payload"
+              <textarea class="form-control mb-2" id="pastedPayload" autocorrect="off" autocapitalize="none" spellcheck="false" data-i18n-placeholder="placeholder.payload"
                 placeholder="Paste encrypted payload here..." rows="3"></textarea>
               <button class="btn btn-sm btn-success" id="usePayloadBtn" data-i18n="use_payload_btn">Use This
                 Payload</button>
@@ -556,12 +556,12 @@
               <div class="row g-2 mb-3">
                 <div class="col-md-6">
                   <label class="form-label" data-i18n="wizard_private_key_label">Private Key (PKCS#8):</label>
-                  <textarea id="importPrivateKey" class="form-control form-control-sm" rows="3"
+                  <textarea id="importPrivateKey" autocorrect="off" autocapitalize="none" spellcheck="false" class="form-control form-control-sm" rows="3"
                     data-i18n-placeholder="placeholder.wizard_private_key" placeholder="Paste your private key..."></textarea>
                 </div>
                 <div class="col-md-6">
                   <label class="form-label" data-i18n="wizard_public_key_label">Public Key:</label>
-                  <textarea id="importPublicKey" class="form-control form-control-sm" rows="3"
+                  <textarea id="importPublicKey" autocorrect="off" autocapitalize="none" spellcheck="false" class="form-control form-control-sm" rows="3"
                     data-i18n-placeholder="placeholder.wizard_public_key" placeholder="Paste your public key..."></textarea>
                 </div>
               </div>
@@ -653,7 +653,7 @@
                 <h6 data-i18n="wizard_send_title">📤 Send Key & Salt</h6>
                 <div class="mb-3">
                   <label class="form-label" data-i18n="wizard_recipient_public_key">Recipient's Public Key:</label>
-                  <textarea id="recipientPublicKey" class="form-control form-control-sm" rows="2"
+                  <textarea id="recipientPublicKey" autocorrect="off" autocapitalize="none" spellcheck="false" class="form-control form-control-sm" rows="2"
                     data-i18n-placeholder="placeholder.wizard_recipient_key" placeholder="Ask the recipient for their public key and paste it here..."></textarea>
                   <div id="recipientPublicKeyFingerprint" class="text-muted small mt-1 d-none"><span data-i18n="wizard_fingerprint_label">Fingerprint:</span> <code id="recipientPublicKeyFingerprintValue"></code></div>
                   <small class="form-text text-muted" data-i18n="wizard_recipient_share_key">The recipient should use this same wizard to generate/load their
@@ -723,7 +723,7 @@
                   Then paste their information below:</p>
                 <div class="mb-3">
                   <label class="form-label" data-i18n="wizard_share_string_from_sender">Share String (from sender):</label>
-                  <textarea id="receivedShareString" class="form-control form-control-sm" rows="3"
+                  <textarea id="receivedShareString" autocorrect="off" autocapitalize="none" spellcheck="false" class="form-control form-control-sm" rows="3"
                     data-i18n-placeholder="placeholder.wizard_share_string" placeholder="Paste the CBKS1:... string here"></textarea>
                 </div>
                 <button id="decryptShareString" class="btn btn-success btn-sm" disabled data-i18n="wizard_decrypt_share_string">🔓 Decrypt Share String</button>

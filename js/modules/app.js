@@ -859,6 +859,20 @@ export class CipherBrickApp {
         }
     }
 
+    // The message box holds prose when encrypting and ciphertext when decrypting.
+    // Ciphertext must not be autocorrected, capitalised or spell-checked, so the
+    // keyboard's help is switched off in decrypt mode only. (The other paste fields
+    // carry these attributes permanently in index.html.)
+    setInputTextCorrection(mode) {
+        const input = document.getElementById('inputText');
+        if (!input) return;
+        const off = { autocorrect: 'off', autocapitalize: 'none', spellcheck: 'false' };
+        for (const [name, value] of Object.entries(off)) {
+            if (mode === 'decrypt') input.setAttribute(name, value);
+            else input.removeAttribute(name);
+        }
+    }
+
     async setMode(mode) {
         UIModule.clearForm(true, false, this.i18nStrings);
         this.currentMode = mode;
@@ -876,6 +890,7 @@ export class CipherBrickApp {
         UIModule.updateModeUI(this.currentMode);
         UIModule.updateContextActions(this.currentMode, this.hasProcessed);
         UIModule.resetContextUI();
+        this.setInputTextCorrection(this.currentMode);
 
         // Update Hardware Key UI elements for new mode
         if (localStorage.getItem('cb.hardwareKeyMode') === 'true') {

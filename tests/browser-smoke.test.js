@@ -98,6 +98,20 @@ test('the app loads with no console or CSP errors', { skip }, async () => {
     assertNoPageErrors('while loading');
 });
 
+test('the message box switches off keyboard corrections in decrypt mode only', { skip }, async () => {
+    const attributes = `['autocorrect', 'autocapitalize', 'spellcheck'].map(name => document.getElementById('inputText').getAttribute(name))`;
+    const choose = async action => {
+        await page.evaluate(`document.getElementById(${JSON.stringify(action + 'Btn')}).click()`);
+        await page.waitFor(`document.getElementById(${JSON.stringify(action + 'Btn')}).classList.contains('mode-button-active')`, `${action} mode`);
+    };
+    assert.deepEqual(await page.evaluate(attributes), [null, null, null], 'encrypt mode at start');
+    await choose('decrypt');
+    assert.deepEqual(await page.evaluate(attributes), ['off', 'none', 'false'], 'decrypt mode');
+    await choose('encrypt');
+    assert.deepEqual(await page.evaluate(attributes), [null, null, null], 'back in encrypt mode');
+    assertNoPageErrors('while switching modes');
+});
+
 test('Standard mode encrypts and decrypts through the page', { skip }, async () => {
     await encryptThenDecrypt('standard');
     assertNoPageErrors('in Standard mode');
