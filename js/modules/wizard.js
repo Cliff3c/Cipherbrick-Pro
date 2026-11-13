@@ -1,6 +1,7 @@
 // /js/modules/wizard.js
 import { UIModule } from './ui.js';
 import { ClipboardModule } from './clipboard.js';
+import { stripPadding } from './base64.js';
 
 export class WizardModule {
     constructor(app) {
@@ -501,7 +502,8 @@ export class WizardModule {
 
             const payload = JSON.stringify({ key: aesKey, salt: salt });
             const encryptedPayload = await this.encryptWithSharedSecret(payload, sharedSecret);
-            const shareString = `CBKS1:${btoa(JSON.stringify({ version: 'CBKS1', senderPublicKey: this.state.publicKeyB64, encrypted: encryptedPayload }))}`;
+            const envelope = JSON.stringify({ version: 'CBKS1', senderPublicKey: this.state.publicKeyB64, encrypted: encryptedPayload });
+            const shareString = `CBKS1:${stripPadding(btoa(envelope))}`; // no "=" padding, see base64.js
 
             this.state.shareString = shareString;
 

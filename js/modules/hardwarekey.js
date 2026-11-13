@@ -4,6 +4,7 @@
 // Fallback: WebAuthn presence verification + software ECDH (ephemeral key per session)
 
 import { p256PublicPoint } from './p256.js';
+import { stripPadding } from './base64.js';
 
 export class HardwareKeyModule {
     // Private fields — key material never leaves memory
@@ -99,7 +100,7 @@ export class HardwareKeyModule {
         return { privateKey: this.#privateKey, publicKey: this.#publicKey };
     }
 
-    // Encrypts plaintext for a recipient. Returns CBHK1:<base64(JSON)> string.
+    // Encrypts plaintext for a recipient. Returns CBHK1:<base64(JSON)> string, without "=" padding.
     async encryptMessage(recipientPubKeyB64, plaintext) {
         if (!this.#privateKey || !this.#publicKey) {
             throw new Error('hk_no_private_key');
@@ -116,7 +117,7 @@ export class HardwareKeyModule {
             encrypted,
         };
 
-        return 'CBHK1:' + btoa(JSON.stringify(payload));
+        return 'CBHK1:' + stripPadding(btoa(JSON.stringify(payload)));
     }
 
     // Decrypts a CBHK1:<base64(JSON)> string. Returns { plaintext, senderPublicKey }.
