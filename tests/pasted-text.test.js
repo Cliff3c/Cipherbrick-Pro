@@ -339,6 +339,7 @@ test('1.4 simpleBodyCandidates: one reading unless text follows a final "="', ()
     const long = 'A'.repeat(112) + '=' + 'AAAA' + '=' + 'A'.repeat(42);
     assert.equal(long.length % 4, 0);
     assert.deepEqual(readings(long), [long], 'a second reading would cost a second key derivation on every wrong key');
+    assert.deepEqual(readings('AAAA\nAAAA'), ['AAAA'], 'no "=" at all: nothing to cut back to');
 });
 
 test('1.4 leniency does not weaken authentication in Simple mode', async () => {
@@ -500,4 +501,103 @@ test('1.7 a message taken out of a damaged payload string still decrypts', async
         assert.equal(parsed.stealth, isSimple);
         assert.equal(await current.CryptoModule.decrypt(v.key, v.salt, parsed.payload, isSimple), v.plaintext, v.name);
     }
+});
+
+// ── Confirmations asked for in the Phase 1 review ───────────────────────────
+
+// One reading of a Simple-mode body, decrypted exactly as CryptoModule.decrypt does it.
+async function decryptSimpleReading(v, reading, version) {
+    const { salt, cleanCipher } = current.CryptoModule.extractSaltAndCipher(reading);
+    const key = await current.CryptoModule.deriveKey(await current.CryptoModule.getKeyMaterial(v.key), salt, version);
+    return current.CryptoModule.decryptBody(key, cleanCipher);
+}
+
+// Where a Simple-mode message ends is a guess when text has been added to it. A wrong
+// guess moves the salt positions and the ciphertext, so the key or the GCM tag is wrong.
+// It must end in an error (shown as "Decryption failed"), never in returned text.
+test('Simple mode: a wrong guess about where the message ends fails cleanly', async () => {
+    const v = vectors.password.find(v => v.name === 'legacy simple ascii');   // 100,000 iterations keeps this quick
+    const body = v.ciphertext;
+    assert.ok(body.endsWith('=='));
+    assert.equal(await decryptSimpleReading(v, body, 1), v.plaintext, 'the right ending decrypts');
+
+    // Every other ending that has a plausible length (a multiple of 4), shorter or longer.
+    const wrongEndings = [];
+    for (let length = 28; length < body.length; length += 4) wrongEndings.push(body.slice(0, length));
+    for (const added of ['1234', '0000', 'AAAA', '====', 'AAAAAAAA', body]) wrongEndings.push(body + added);
+    for (const reading of wrongEndings) {
+        const outcome = await decryptSimpleReading(v, reading, 1).then(text => ({ text }), error => ({ error }));
+        assert.ok(outcome.error instanceof Error, `ending at ${reading.length} of ${body.length} must fail, got ${JSON.stringify(outcome.text)}`);
+        assert.match(outcome.error.name, /^(OperationError|InvalidCharacterError)$/, `ending at ${reading.length}`);
+    }
+
+    // Through decrypt(): the first reading of "…==1234" is the wrong one; it fails and the second is used.
+    assert.deepEqual(current.CryptoModule.simpleBodyCandidates(`${body}1234`), [`${body}1234`, body]);
+    assert.equal(await current.CryptoModule.decrypt(v.key, v.salt, `${body}1234`, true), v.plaintext);
+
+    // When no reading is right, decrypt() rejects; it never resolves with text.
+    // (Text added in front, text inserted in the middle, a line break in the middle, "=" then text.)
+    for (const text of [`AAAA${body}`, `${body.slice(0, 40)}1234${body.slice(40)}`, `${body.slice(0, 40)}\n${body.slice(40)}`, `${body}=1234`]) {
+        const outcome = await current.CryptoModule.decrypt(v.key, v.salt, text, true).then(text => ({ text }), error => ({ error }));
+        assert.ok(outcome.error instanceof Error, `must fail, got ${JSON.stringify(outcome.text)}`);
+    }
+});
+
+// Shows a public key's fingerprint the way the wizard's "your keys" panel does.
+async function fingerprintShownBy(modules, publicKeyText) {
+    const wizard = new modules.WizardModule({ i18nStrings: {}, keyx: new modules.KeyExchangeModule({}) });
+    env.el('generatedPublicKeyFingerprint');
+    const shown = env.el('generatedPublicKeyFingerprintValue');
+    shown.textContent = '';
+    wizard.state.publicKeyB64 = publicKeyText;
+    wizard.showExportSection();   // starts the (unawaited) fingerprint calculation
+    for (let i = 0; i < 200 && !shown.textContent; i++) await new Promise(resolve => setImmediate(resolve));
+    return shown.textContent;
+}
+
+// The fingerprint is SHA-256 of the decoded key (raw point), not of the pasted text, in
+// v1.1 and in this build. So however a key was pasted, both show the same fingerprint.
+test('fingerprints: the same key shows the same fingerprint in v1.1 and now, however it was pasted', async () => {
+    const v11 = await import('./helpers/v1.1-modules.js');
+    const { pair, raw, spki } = await bothKeyFormats();
+    const rawBytes = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', rawBytes));
+    const expected = [...digest.slice(0, 8)].map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase().match(/.{4}/g).join(' ');
+
+    const pastes = {
+        'padded': key => key,
+        'unpadded': key => stripPadding(key),
+        'wrapped across lines': key => key.match(/.{1,40}/g).join('\n'),
+        'wrapped, indented, unpadded': key => stripPadding(key).match(/.{1,40}/g).join('\r\n  '),
+        'surrounded by whitespace': key => ` ${key}\n`,
+    };
+    for (const [form, key] of Object.entries({ raw, spki })) {
+        for (const [name, paste] of Object.entries(pastes)) {
+            assert.equal(await fingerprintShownBy(v11, paste(key)), expected, `v1.1, ${form} key, ${name}`);
+            assert.equal(await fingerprintShownBy(current, paste(key)), expected, `v1.2, ${form} key, ${name}`);
+        }
+        // Text added after the key: v1.1 could not read these at all; v1.2 shows the same fingerprint.
+        assert.equal(await fingerprintShownBy(current, `${key} 0 in`), expected, `v1.2, ${form} key, text added`);
+        assert.equal(await fingerprintShownBy(v11, `${key} 0 in`), '', `v1.1 shows no fingerprint for a ${form} key with text added`);
+    }
+});
+
+test('fingerprints: a key imported into the wizard keeps its fingerprint when stored clean', async () => {
+    const v11 = await import('./helpers/v1.1-modules.js');
+    const { keyx, pair, raw } = await bothKeyFormats();
+    const privateKey = await keyx.exportPrivateKeyPkcs8(pair.privateKey);
+    const pasted = stripPadding(raw).match(/.{1,40}/g).join('\n');   // unpadded and wrapped: both versions accept it
+
+    const stored = {};
+    for (const [version, modules] of Object.entries({ 'v1.1': v11, 'v1.2': current })) {
+        const wizard = new modules.WizardModule({ i18nStrings: {}, keyx: new modules.KeyExchangeModule({}) });
+        env.el('importPrivateKey').value = privateKey;
+        env.el('importPublicKey').value = pasted;
+        await wizard.handleImportKeys();
+        assert.ok(wizard.state.keyPair, `${version} imported the keys`);
+        stored[version] = wizard.state.publicKeyB64;
+    }
+    assert.equal(stored['v1.1'], pasted, 'v1.1 kept the pasted text');
+    assert.equal(stored['v1.2'], raw, 'v1.2 keeps the clean key');
+    assert.equal(await fingerprintShownBy(current, stored['v1.2']), await fingerprintShownBy(v11, stored['v1.1']), 'same fingerprint either way');
 });

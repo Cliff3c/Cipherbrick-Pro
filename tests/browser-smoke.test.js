@@ -100,6 +100,20 @@ async function decryptDamagedCopies(mode, ciphertext) {
     })()`);
     await page.waitFor(`document.getElementById('inputText').value`, 'the Payload box to fill the message box');
     assert.equal(await run('decrypt'), MESSAGE, 'the Payload box');
+
+    // Unwrapping payload strings is for decrypting only. A message that happens to
+    // start with "CipherBrick|" is encrypted as written.
+    const lookalike = `CipherBrick|encrypt|${mode === 'simple' ? 'stealth|' : ''}not a payload, just my message`;
+    assert.equal(await run('decrypt', await run('encrypt', lookalike)), lookalike, 'a message that looks like a payload string');
+
+    if (mode === 'simple') {
+        // Damage that cannot be repaired must end in the "Decryption failed" message and an
+        // empty output box. (The page logs the error to the console; that entry is expected.)
+        const broken = `${ciphertext.slice(0, 30)}\n${ciphertext.slice(30)}`;
+        assert.equal(await run('decrypt', broken), '', 'no text is shown for a message that cannot be read');
+        assert.match(await page.evaluate(`document.getElementById('messageBox').textContent`), /Decryption failed/);
+        assert.equal(page.errors.splice(0).length, 1, 'one console entry for the failed decryption');
+    }
 }
 
 test('the driver notices a Content Security Policy violation', { skip }, async () => {
@@ -216,22 +230,40 @@ test('the v1.1 decoder, running in this browser, reads v1.2 output', { skip }, a
     assertNoPageErrors('while running the v1.1 decoder');
 });
 
-// Stops the server and leaves the browser in the state of someone who opened the app
-// once and then lost their connection: only the files precached from APP_SHELL remain.
-async function goOffline() {
+// Becomes a first-time visitor who opens the app once and then loses their connection:
+// all site data is wiped (service worker, caches, settings), the app is loaded exactly
+// once, and the server is stopped. Only what the service worker precached is left.
+async function visitOnceThenGoOffline() {
+    await page.send('Page.navigate', { url: 'about:blank' });
+    await page.send('Storage.clearDataForOrigin', { origin: server.origin, storageTypes: 'all' });
+    await page.goto(`${server.origin}/`);
+    await appReady();
+    assert.equal(await page.evaluate(`performance.getEntriesByType('navigation')[0].type`), 'navigate', 'a single, fresh visit');
+    // The worker takes control only after it has finished precaching APP_SHELL.
     await page.waitFor(`navigator.serviceWorker.controller !== null`, 'the service worker to take control');
-    await page.evaluate(`caches.keys().then(names => Promise.all(names.filter(name => name.includes('runtime')).map(name => caches.delete(name)))).then(() => true)`);
+    assert.deepEqual(await page.evaluate(`caches.keys().then(names => names.filter(name => name.includes('runtime')))`), [], 'nothing was cached beyond the precache');
     await server.stop();
 }
 
-test('offline: the app reloads and works from the precache alone', { skip }, async () => {
-    await goOffline();
+test('offline after a single visit: the app reloads and works', { skip }, async () => {
+    await visitOnceThenGoOffline();
     await page.send('Page.reload');
     await page.waitFor(`document.readyState === 'complete' && performance.getEntriesByType('navigation')[0].type === 'reload'`, 'the reload');
     await appReady();
     await encryptThenDecrypt('standard');
     await encryptThenDecrypt('simple');
     assertNoPageErrors('offline (a failed request here means a file is missing from APP_SHELL)');
+});
+
+test('offline: the start URL opens the app, with or without a query string', { skip }, async () => {
+    // "/" is the manifest's start_url; launchers and links may add a query string to it.
+    for (const path of ['/', '/?source=pwa', '/index.html', '/index.html?utm_source=homescreen']) {
+        await page.goto(`${server.origin}${path}`);
+        await appReady();
+        assert.equal(await page.evaluate(`document.title`), 'CipherBrick Pro', path);
+        assert.equal(await page.evaluate(`document.getElementById('processButton') !== null && document.getElementById('helpSearch') === null`), true, `${path} is the app`);
+    }
+    assertNoPageErrors('opening the start URL offline');
 });
 
 test('offline: the Help page opens', { skip }, async () => {

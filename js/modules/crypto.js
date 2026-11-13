@@ -138,7 +138,7 @@ export class CryptoModule {
     static simpleBodyCandidates(body) {
         const run = body.trim().match(/^[A-Za-z0-9+\/=]*/)[0];
         const cut = run.slice(0, run.lastIndexOf('=') + 1);
-        if (cut === run || cut.length % 4 !== 0) return [run];
+        if (cut === run || cut.length === 0 || cut.length % 4 !== 0) return [run];
         return run.length % 4 === 0 ? [run, cut] : [cut, run];
     }
 
