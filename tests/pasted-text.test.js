@@ -277,3 +277,73 @@ test('1.3 a long Standard-mode message wrapped across lines is still read (as in
         }
     }
 });
+
+// ── 1.4 Simple mode: output unchanged, reading more forgiving ───────────────
+
+test('1.4 Simple-mode output is unchanged: padded ciphertext with a padded 24-character salt interleaved', async () => {
+    const endings = new Set();
+    for (const message of [...MESSAGES.slice(0, 6), 'x'.repeat(200)]) {
+        const ciphertext = await current.CryptoModule.encrypt('key', '', message, true);
+        const body = ciphertext.slice(4);
+        assert.match(ciphertext, /^CB2:[A-Za-z0-9+/=]+$/);
+        assert.equal(body.length % 4, 0, 'body length is a multiple of 4');
+
+        const { salt, cleanCipher } = current.CryptoModule.extractSaltAndCipher(body);
+        assert.equal(salt.length, 16);
+        const messageBytes = new TextEncoder().encode(message).length;
+        assert.equal(cleanCipher, padded(stripPadding(cleanCipher)), 'ciphertext keeps its padding');
+        assert.equal(cleanCipher.length, Math.ceil((12 + messageBytes + 16) / 3) * 4, 'padded base64 length');
+        // The salt (which always ends "==") is interleaved exactly as v1.1 does it.
+        const saltBase64 = btoa(String.fromCharCode(...salt));
+        assert.equal(body, current.CryptoModule.sprinkleSaltIntoCipher(cleanCipher, salt));
+        assert.ok(saltBase64.endsWith('=='));
+        endings.add(body.endsWith('='));
+        assert.equal(await current.CryptoModule.decrypt('key', '', ciphertext, true), message);
+    }
+    assert.deepEqual([...endings].sort(), [false, true], 'saw bodies that end in "=" and bodies that do not');
+});
+
+test('1.4 Simple-mode messages survive text added at the end', async () => {
+    const END_DAMAGE = {
+        'trailing newline': text => `${text}\n`,
+        'trailing spaces': text => `${text}   `,
+        'text added after a space': text => `${text} 0 in`,
+        'sentence added after a space': text => `${text} sent from my phone`,
+        'surrounding whitespace': text => ` \n${text}\r\n`,
+    };
+    const cases = vectors.password.filter(v => v.mode === 'simple' && v.name.match(/ascii|unicode|one/));
+    assert.equal(cases.length, 6);
+    for (const { key, salt, plaintext, ciphertext } of cases) {
+        for (const [name, damage] of Object.entries(END_DAMAGE)) {
+            assert.equal(await current.CryptoModule.decrypt(key, salt, damage(ciphertext), true), plaintext, `${name}: ${ciphertext.slice(0, 12)}…`);
+        }
+        if (ciphertext.endsWith('=')) {
+            // iOS Math Results with nothing between the "=" and the added text.
+            for (const added of ['0', '0 in', '42', '1234', '12345678']) {
+                assert.equal(await current.CryptoModule.decrypt(key, salt, ciphertext + added, true), plaintext, `"${added}" added after "=": ${ciphertext.slice(0, 12)}…`);
+            }
+        }
+    }
+});
+
+test('1.4 simpleBodyCandidates: one reading unless text follows a final "="', () => {
+    const readings = text => current.CryptoModule.simpleBodyCandidates(text);
+    const body = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==';   // 64 characters
+    assert.deepEqual(readings(body), [body]);
+    assert.deepEqual(readings(`${body} 0 in`), [body]);
+    assert.deepEqual(readings(`${body}0 in`), [body, `${body}0`]);
+    assert.deepEqual(readings(`${body}1234`), [`${body}1234`, body]);
+    // A long message has the salt's "==" in the middle and may end without "=": nothing to cut.
+    const long = 'A'.repeat(112) + '=' + 'AAAA' + '=' + 'A'.repeat(42);
+    assert.equal(long.length % 4, 0);
+    assert.deepEqual(readings(long), [long], 'a second reading would cost a second key derivation on every wrong key');
+});
+
+test('1.4 leniency does not weaken authentication in Simple mode', async () => {
+    const v = vectors.password.find(v => v.name === 'CB2 simple ascii');
+    const body = v.ciphertext.slice(4);
+    for (const text of ['CB2:' + body.slice(0, -4), 'CB2:' + body.slice(4), 'CB2:', 'CB2:====', 'CB2:' + body.slice(0, 30) + ' ' + body.slice(30)]) {
+        await assert.rejects(current.CryptoModule.decrypt(v.key, v.salt, text, true), undefined, text.slice(0, 30));
+    }
+    await assert.rejects(current.CryptoModule.decrypt('wrong key', v.salt, v.ciphertext, true));
+});

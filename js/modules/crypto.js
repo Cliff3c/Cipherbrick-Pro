@@ -86,9 +86,19 @@ export class CryptoModule {
         const keyMaterial = await this.getKeyMaterial(keyStr);
 
         if (simpleMode) {
-            const { salt, cleanCipher } = this.extractSaltAndCipher(body);
-            const key = await this.deriveKey(keyMaterial, salt, version);
-            return this.decryptBody(key, cleanCipher);
+            // The salt comes out of the body, so each reading needs its own key derivation.
+            // There is a second reading only when text was added straight after a final "=".
+            let failure;
+            for (const candidate of this.simpleBodyCandidates(body)) {
+                try {
+                    const { salt, cleanCipher } = this.extractSaltAndCipher(candidate);
+                    const key = await this.deriveKey(keyMaterial, salt, version);
+                    return await this.decryptBody(key, cleanCipher);
+                } catch (err) {
+                    failure = err;
+                }
+            }
+            throw failure;
         }
 
         // Standard mode. The key does not depend on the body, so it is derived once and
@@ -113,6 +123,23 @@ export class CryptoModule {
         const ciphertext = raw.slice(12);
         const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
         return new TextDecoder().decode(decrypted);
+    }
+
+    // Returns the possible readings of a pasted Simple-mode body, most likely first.
+    //
+    // A Simple-mode body is base64 characters and "=" only, and its length is always a
+    // multiple of 4 (padded ciphertext plus a 24-character salt). Salt positions depend on
+    // the length, so whitespace inside the body cannot be repaired, but text added at the
+    // end can be removed:
+    //   - everything from the first character that is neither base64 nor "=" is dropped
+    //     ("…Q== 0 in", a trailing newline);
+    //   - if text was added straight after a final "=" ("…Q==0"), the body is also tried
+    //     cut back to its last "=", but only when that gives a length that is a multiple of 4.
+    static simpleBodyCandidates(body) {
+        const run = body.trim().match(/^[A-Za-z0-9+\/=]*/)[0];
+        const cut = run.slice(0, run.lastIndexOf('=') + 1);
+        if (cut === run || cut.length % 4 !== 0) return [run];
+        return run.length % 4 === 0 ? [run, cut] : [cut, run];
     }
 
     static sprinkleSaltIntoCipher(cipher, saltBytes) {
