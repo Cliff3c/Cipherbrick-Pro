@@ -175,6 +175,18 @@ const keyAndSalt = () => page.evaluate(`({
     message: document.getElementById('messageBox').textContent,
 })`);
 const click = id => page.evaluate(`document.getElementById(${JSON.stringify(id)}).click()`);
+// Runs `action` (page JavaScript) and returns the delays of the timers it started, in
+// milliseconds. The timers still run normally; window.__timers keeps their callbacks so a
+// test can run one at once instead of waiting 30 seconds.
+const timersStartedBy = action => page.evaluate(`(() => {
+    const realSetTimeout = window.setTimeout;
+    window.__timers = [];
+    window.setTimeout = (callback, delay, ...rest) => { window.__timers.push({ callback, delay }); return realSetTimeout(callback, delay, ...rest); };
+    try { ${action}; } finally { window.setTimeout = realSetTimeout; }
+    return window.__timers.map(timer => timer.delay);
+})()`);
+const runTimerNow = delay => page.evaluate(`window.__timers.find(timer => timer.delay === ${delay}).callback(); 1`);
+
 // True when the element takes up no space, whether it or something around it is hidden.
 const hidden = id => page.evaluate(`document.getElementById(${JSON.stringify(id)}).getClientRects().length === 0`);
 
@@ -250,6 +262,60 @@ test('Generate buttons fill in a strong key and a salt that then encrypt and dec
     assert.deepEqual([await hidden('keyGenerateRow'), await hidden('saltGenerateRow')], [false, true], 'Simple mode');
     await chooseMode('standard');
     assertNoPageErrors('using the Generate buttons');
+});
+
+test('a generated key hides after 30 seconds, a typed one after 10, and Copy works on a hidden key', { skip }, async () => {
+    await switchTo('encrypt');
+
+    // Generated: one 30-second timer. Running it hides the field and leaves the key in place.
+    const afterGenerating = await timersStartedBy(`document.getElementById('generateKeyBtn').click()`);
+    assert.ok(afterGenerating.includes(30000), `timers started: ${afterGenerating}`);
+    const generated = await keyAndSalt();
+    assert.equal(generated.keyShown, true);
+    await runTimerNow(30000);
+    assert.deepEqual([(await keyAndSalt()).keyShown, (await keyAndSalt()).key], [false, generated.key], 'hidden, not emptied');
+
+    // Copy on the hidden key: the key reaches the clipboard, with the same auto-clear as
+    // the output box's Copy button (same routine, same countdown, same clearing).
+    await page.evaluate(`window.__clipboard = []; navigator.clipboard.writeText = async text => { window.__clipboard.push(text); }; sessionStorage.setItem('skipClipboardModal', 'true'); 1`);
+    const seconds = Number(await page.evaluate(`document.getElementById('clipboardTimeout').value`));
+    await click('copyKeyBtn');
+    await page.waitFor(`window.__clipboard.length === 1`, 'the key to be copied');
+    assert.equal(await page.evaluate(`window.__clipboard[0]`), generated.key);
+    assert.equal((await keyAndSalt()).message, `Copied! Clipboard will be cleared in ${seconds} seconds.`);
+    const remaining = await page.evaluate(`window.clipboardExpiresAt - Date.now()`);
+    assert.ok(remaining > (seconds - 2) * 1000 && remaining <= seconds * 1000, `clipboard countdown is ${remaining} ms`);
+    await page.evaluate(`window.clipboardExpiresAt = Date.now(); 1`);   // let the countdown run out now
+    await page.waitFor(`window.__clipboard.length === 2`, 'the clipboard to be cleared');
+    assert.equal(await page.evaluate(`window.__clipboard[1]`), '', 'the clipboard is emptied when the countdown ends');
+    assert.equal(await page.evaluate(`window.clipboardExpiresAt`), null);
+    await page.waitFor(`document.getElementById('messageBox').textContent === 'Clipboard cleared.'`, 'the "Clipboard cleared." message');
+
+    // A passphrase is a generated key too.
+    await page.evaluate(`document.getElementById('key').value = ''; 1`);
+    const afterPassphrase = await timersStartedBy(`document.getElementById('generatePassphraseBtn').click()`);
+    await page.waitFor(`document.getElementById('key').value`, 'the passphrase');
+    // The word list loads asynchronously, so the timer may start after the capture ends; check the outcome instead.
+    assert.equal((await keyAndSalt()).keyShown, true, `timers captured: ${afterPassphrase}`);
+
+    // Typed: showing the field and typing starts a 10-second timer, as before.
+    await click('clearButton');
+    await click('toggleKeyVisibility');
+    const afterTyping = await timersStartedBy(`
+        document.getElementById('key').value = 'typed by hand';
+        document.getElementById('key').dispatchEvent(new Event('input', { bubbles: true }))`);
+    assert.deepEqual(afterTyping, [10000]);
+    await runTimerNow(10000);
+    assert.deepEqual([(await keyAndSalt()).keyShown, (await keyAndSalt()).key], [false, 'typed by hand']);
+
+    // Typing into a generated key that is still on show restarts the wait at 10 seconds.
+    await click('generateKeyBtn');
+    const afterEditing = await timersStartedBy(`document.getElementById('key').dispatchEvent(new Event('input', { bubbles: true }))`);
+    assert.deepEqual(afterEditing, [10000]);
+
+    await click('clearButton');
+    await page.evaluate(`sessionStorage.removeItem('skipClipboardModal'); 1`);
+    assertNoPageErrors('with the key hide timers and Copy');
 });
 
 test('Standard mode encrypts and decrypts through the page', { skip }, async () => {
