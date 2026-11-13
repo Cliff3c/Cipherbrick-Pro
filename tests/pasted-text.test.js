@@ -9,6 +9,7 @@ import { activateHardwareKey, makeWizard, generateWizardKeys, createShareString,
 import { vectors } from './helpers/vectors.js';
 import * as current from './helpers/current-modules.js';
 import { stripPadding, base64Candidates, base64ToBytes } from '../js/modules/base64.js';
+import { QRModule } from '../js/modules/qr.js';
 
 const { hardwareKey: hkVectors, keyShare } = vectors;
 // Message lengths 1..12 make the outer base64 end in every possible way (0, 1 or 2 "=" before v1.2).
@@ -449,4 +450,54 @@ test('1.6 paste fields switch off autocorrect, autocapitalize and spellcheck', (
     // app.js adds them in decrypt mode (checked in the browser smoke test).
     const messageBox = html.match(/<textarea[^>]*\bid="inputText"[^>]*>/)[0];
     assert.doesNotMatch(messageBox, /autocorrect|autocapitalize|spellcheck/);
+});
+
+// ── 1.7 Payload strings (QR, audio, Payload box, message box) ───────────────
+
+test('1.7 payload strings are parsed whatever the letter case or surrounding whitespace', () => {
+    const parse = text => QRModule.parseCipherBrickQR(text);
+    assert.deepEqual(parse('CipherBrick|encrypt|CB2:abc'), { mode: 'encrypt', payload: 'CB2:abc', stealth: false });
+    assert.deepEqual(parse('CipherBrick|encrypt|stealth|CB2:abc'), { mode: 'encrypt', payload: 'CB2:abc', stealth: true });
+    assert.deepEqual(parse('  CipherBrick|encrypt|CB2:abc\n'), { mode: 'encrypt', payload: 'CB2:abc', stealth: false });
+    assert.deepEqual(parse('cipherbrick|Encrypt|Stealth| CB2:abc= 0 in'), { mode: 'encrypt', payload: 'CB2:abc= 0 in', stealth: true });
+    assert.deepEqual(parse('Cipherbrick|encrypt|abc|def'), { mode: 'encrypt', payload: 'abc|def', stealth: false }, 'a "|" in the message is kept');
+    assert.deepEqual(parse('CipherBrick|decrypt|hello'), { mode: 'decrypt', payload: 'hello', stealth: false });
+    for (const text of ['', '   ', 'CB2:abc', 'CipherBrick', 'CipherBrick|encrypt', 'CipherBrick|sign|abc', 'xCipherBrick|encrypt|abc', null, undefined]) {
+        assert.equal(parse(text), null, JSON.stringify(text));
+    }
+});
+
+test('1.7 the payload string format itself is unchanged', () => {
+    for (const stealth of [false, true]) {
+        const text = QRModule.createQRPayload('encrypt', 'CB2:abc+/=', stealth);
+        assert.equal(text, stealth ? 'CipherBrick|encrypt|stealth|CB2:abc+/=' : 'CipherBrick|encrypt|CB2:abc+/=', 'wrapper format unchanged');
+        assert.deepEqual(QRModule.parseCipherBrickQR(text), { mode: 'encrypt', payload: 'CB2:abc+/=', stealth });
+    }
+});
+
+test('1.7 requiredMode: which mode a pasted string needs', () => {
+    const mode = text => QRModule.requiredMode(text);
+    assert.equal(mode('CBHK1:abc'), 'hkpm');
+    assert.equal(mode('  cbhk1:abc'), 'hkpm', 'whitespace and lowercase');
+    assert.equal(mode('CipherBrick|encrypt|CBHK1:abc'), 'hkpm', 'an HKPM payload string (v1.1 called this Standard)');
+    assert.equal(mode('CipherBrick|encrypt|stealth|CB2:abc'), 'simple');
+    assert.equal(mode('cipherbrick|ENCRYPT|STEALTH|CB2:abc'), 'simple');
+    assert.equal(mode('CipherBrick|encrypt|CB2:abc'), 'standard');
+    assert.equal(mode(' CipherBrick|encrypt|legacybody=='), 'standard');
+    for (const text of ['CB2:abc', 'legacybody==', '', 'CipherBrick|decrypt|hello', 'CBKS1:abc', 'hello CBHK1:abc']) {
+        assert.equal(mode(text), null, JSON.stringify(text));
+    }
+});
+
+test('1.7 a message taken out of a damaged payload string still decrypts', async () => {
+    const standard = vectors.password.find(v => v.name === 'CB2 standard unicode');
+    const simple = vectors.password.find(v => v.name === 'CB2 simple unicode');
+    assert.ok(standard.ciphertext.endsWith('=') && simple.ciphertext.endsWith('='));
+    for (const v of [standard, simple]) {
+        const isSimple = v.mode === 'simple';
+        const pasted = ` ${QRModule.createQRPayload('encrypt', v.ciphertext, isSimple)} 0 in\n`.replace('CipherBrick', 'Cipherbrick');
+        const parsed = QRModule.parseCipherBrickQR(pasted);
+        assert.equal(parsed.stealth, isSimple);
+        assert.equal(await current.CryptoModule.decrypt(v.key, v.salt, parsed.payload, isSimple), v.plaintext, v.name);
+    }
 });

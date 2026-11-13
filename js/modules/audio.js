@@ -2,6 +2,7 @@
 
 import { getGGWaveInstance } from './ggwave-loader.js';
 import { ensureMicPermission } from './permissions.js';
+import { QRModule } from './qr.js';
 
 
 // ===== GGWave framing config =====
@@ -892,24 +893,7 @@ export class AudioModule {
 
     // Parse received audio payload (same format as QR)
     parseAudioPayload(text) {
-        if (!text.startsWith('CipherBrick|')) return null;
-
-        const parts = text.split('|');
-        if (parts.length < 3) return null;
-
-        const mode = parts[1].toLowerCase();
-        let stealth = false;
-        let payload = '';
-
-        if (parts[2].toLowerCase() === 'stealth') {
-            stealth = true;
-            payload = parts.slice(3).join('|');
-        } else {
-            payload = parts.slice(2).join('|');
-        }
-
-        if (!['encrypt', 'decrypt'].includes(mode)) return null;
-        return { mode, payload, stealth };
+        return QRModule.parseCipherBrickQR(text);
     }
 
     processReceivedPayload(UIModule) {

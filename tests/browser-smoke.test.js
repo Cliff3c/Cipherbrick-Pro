@@ -56,13 +56,16 @@ async function chooseMode(mode) {
 }
 
 // Fills the form, presses Run, and returns what the output box shows.
+// Without `input`, the message box is left as it is (something else filled it).
 async function run(action, input) {
-    await page.evaluate(`document.getElementById(${JSON.stringify(action + 'Btn')}).click()`);
-    await page.waitFor(`document.getElementById(${JSON.stringify(action + 'Btn')}).classList.contains('mode-button-active')`, `${action} mode`);
+    if (input !== undefined) {
+        await page.evaluate(`document.getElementById(${JSON.stringify(action + 'Btn')}).click()`);
+        await page.waitFor(`document.getElementById(${JSON.stringify(action + 'Btn')}).classList.contains('mode-button-active')`, `${action} mode`);
+        await page.evaluate(`document.getElementById('inputText').value = ${JSON.stringify(input)}; 1`);
+    }
     await page.evaluate(`(() => {
         document.getElementById('key').value = ${JSON.stringify(KEY)};
         document.getElementById('salt').value = ${JSON.stringify(SALT)};
-        document.getElementById('inputText').value = ${JSON.stringify(input)};
         document.getElementById('outputText').value = '';
         document.getElementById('processButton').click();
     })()`);
@@ -77,6 +80,26 @@ async function encryptThenDecrypt(mode) {
     const ciphertext = await run('encrypt', MESSAGE);
     assert.match(ciphertext, /^CB2:/, `${mode} mode output`);
     assert.equal(await run('decrypt', ciphertext), MESSAGE, `${mode} mode round trip`);
+    return ciphertext;
+}
+
+// What phones do to pasted text, through each place the page accepts a message.
+async function decryptDamagedCopies(mode, ciphertext) {
+    const payloadString = `CipherBrick|encrypt|${mode === 'simple' ? 'stealth|' : ''}${ciphertext}`;
+    // Standard-mode text has no padding, so put back the "=" a v1.1 sender would have written.
+    const mathResults = mode === 'simple' ? `${ciphertext} 0 in` : `${ciphertext}= 0 in`;
+
+    assert.equal(await run('decrypt', ` ${mathResults}\n`), MESSAGE, 'text added by iOS Math Results');
+    assert.equal(await run('decrypt', `cb2:${ciphertext.slice(4)}\n`), MESSAGE, 'lowercased marker');
+    assert.equal(await run('decrypt', `${payloadString}\n`), MESSAGE, 'a whole payload string in the message box');
+
+    await run('decrypt', '');   // empties the message box; the Payload box must fill it
+    await page.evaluate(`(() => {
+        document.getElementById('pastedPayload').value = ${JSON.stringify(` cipherbrick${payloadString.slice(11)} \n`)};
+        document.getElementById('usePayloadBtn').click();
+    })()`);
+    await page.waitFor(`document.getElementById('inputText').value`, 'the Payload box to fill the message box');
+    assert.equal(await run('decrypt'), MESSAGE, 'the Payload box');
 }
 
 test('the driver notices a Content Security Policy violation', { skip }, async () => {
@@ -113,12 +136,15 @@ test('the message box switches off keyboard corrections in decrypt mode only', {
 });
 
 test('Standard mode encrypts and decrypts through the page', { skip }, async () => {
-    await encryptThenDecrypt('standard');
+    const ciphertext = await encryptThenDecrypt('standard');
+    assert.doesNotMatch(ciphertext, /=/, 'no "=" padding in Standard-mode output');
+    await decryptDamagedCopies('standard', ciphertext);
     assertNoPageErrors('in Standard mode');
 });
 
 test('Simple mode encrypts and decrypts through the page', { skip }, async () => {
-    await encryptThenDecrypt('simple');
+    const ciphertext = await encryptThenDecrypt('simple');
+    await decryptDamagedCopies('simple', ciphertext);
     assertNoPageErrors('in Simple mode');
 });
 
@@ -149,8 +175,19 @@ test('HKPM activates with a simulated security key, then encrypts and decrypts',
         document.getElementById('hkRecipientKeyInput').value = ${JSON.stringify(publicKey)};
         document.getElementById('hkRecipientKeyInput').dispatchEvent(new Event('input', { bubbles: true }));
         document.getElementById('inputText').value = ${JSON.stringify(MESSAGE)}`);
-    assert.match(payload, /^CBHK1:/);
-    assert.equal(await press('decrypt', `document.getElementById('inputText').value = ${JSON.stringify(payload)}`), MESSAGE);
+    assert.match(payload, /^CBHK1:[A-Za-z0-9]+$/, 'no "=" padding');
+    const pasted = {
+        'as copied': payload,
+        'text added by iOS Math Results': `${payload}= 0 in`,
+        'lowercased label and a trailing newline': `cbhk1:${payload.slice(6)}\n`,
+        'a whole payload string in the message box': `CipherBrick|encrypt|${payload}`,
+        'a damaged copy of the recipient key was used to encrypt': await press('encrypt', `
+            document.getElementById('hkRecipientKeyInput').value = ${JSON.stringify(`${publicKey} 0 in`)};
+            document.getElementById('inputText').value = ${JSON.stringify(MESSAGE)}`),
+    };
+    for (const [what, text] of Object.entries(pasted)) {
+        assert.equal(await press('decrypt', `document.getElementById('inputText').value = ${JSON.stringify(text)}`), MESSAGE, what);
+    }
 
     await chooseMode('standard');
     assertNoPageErrors('in HKPM mode');

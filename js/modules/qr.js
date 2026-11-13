@@ -1,10 +1,16 @@
 // /js/modules/qr.js
 
 export class QRModule {
+    // Parses a payload string: CipherBrick|<mode>|[stealth|]<message>. Every way a payload
+    // reaches the app (QR scan, audio, the Payload box, the message box) goes through here.
+    // The label and the mode are matched in any letter case and whitespace around the
+    // string and around the message is dropped; whatever else pasting did to the message
+    // itself is dealt with by the decoder for that message.
     static parseCipherBrickQR(text) {
-        if (!text.startsWith("CipherBrick|")) return null;
+        const trimmed = String(text ?? "").trim();
+        if (!/^CipherBrick\|/i.test(trimmed)) return null;
 
-        const parts = text.split("|");
+        const parts = trimmed.split("|");
         if (parts.length < 3) return null;
 
         const mode = parts[1].toLowerCase();
@@ -19,7 +25,18 @@ export class QRModule {
         }
 
         if (!["encrypt", "decrypt"].includes(mode)) return null;
-        return { mode, payload, stealth };
+        return { mode, payload: payload.trim(), stealth };
+    }
+
+    // Says which mode a pasted string needs: 'hkpm', 'simple' or 'standard', or null when
+    // the string does not say (a bare password-mode ciphertext looks the same in both
+    // password modes). Accepts a bare CBHK1 string or a whole payload string.
+    static requiredMode(text) {
+        const trimmed = String(text ?? "").trim();
+        const wrapped = this.parseCipherBrickQR(trimmed);
+        if (/^CBHK1:/i.test(wrapped ? wrapped.payload : trimmed)) return 'hkpm';
+        if (!wrapped || wrapped.mode !== 'encrypt') return null;
+        return wrapped.stealth ? 'simple' : 'standard';
     }
 
     static generateQRCodePNG(text, callback) {

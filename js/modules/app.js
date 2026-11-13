@@ -1046,11 +1046,7 @@ export class CipherBrickApp {
     }
 
     detectPayloadMode(input) {
-        const prefix6 = input.slice(0, 6).toUpperCase();
-        if (prefix6 === 'CBHK1:') return 'hkpm';
-        if (input.startsWith('CipherBrick|encrypt|stealth|')) return 'simple';
-        if (input.startsWith('CipherBrick|encrypt|')) return 'standard';
-        return null;
+        return QRModule.requiredMode(input);
     }
 
     async process() {
@@ -1058,7 +1054,8 @@ export class CipherBrickApp {
 
         // Payload mode mismatch check (decrypt only)
         if (this.currentMode === 'decrypt') {
-            const input = document.getElementById('inputText').value.trim();
+            const inputEl = document.getElementById('inputText');
+            const input = inputEl.value.trim();
             const detectedMode = this.detectPayloadMode(input);
             if (detectedMode) {
                 const currentAppMode = localStorage.getItem('cb.hardwareKeyMode') === 'true' ? 'hkpm'
@@ -1076,6 +1073,11 @@ export class CipherBrickApp {
                     return;
                 }
             }
+
+            // A whole payload string (CipherBrick|encrypt|…) pasted into the message box
+            // instead of the Payload box: carry on with the message inside it.
+            const wrapped = QRModule.parseCipherBrickQR(input);
+            if (wrapped?.mode === 'encrypt') inputEl.value = wrapped.payload;
         }
 
         // Delegate to Hardware Key Mode if enabled
