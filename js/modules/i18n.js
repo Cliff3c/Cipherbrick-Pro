@@ -426,6 +426,8 @@ export class I18nModule {
             "generate_salt_btn": "Random salt",
             "key_generated": "Key generated. It is visible so that you can copy it. Share it with your contact separately from the message.",
             "salt_generated": "Salt generated. Your contact needs the same salt, as well as the key, to decrypt.",
+            "generate_passphrase_btn": "Passphrase",
+            "generate_failed": "Could not generate a passphrase. Reload the app and try again.",
             "help_svg_shared_secret": "Same Shared Secret \u2192 Key + Salt"
         };
     }

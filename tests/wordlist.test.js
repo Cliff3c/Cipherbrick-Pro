@@ -1,0 +1,87 @@
+// Passphrase generator and its word list (v1.2 item 2.4).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import './helpers/browser-env.js';
+import { read } from './helpers/repo.js';
+import { WORDS } from '../js/modules/wordlist.js';
+import { generatePassphrase, PASSPHRASE_WORDS } from '../js/modules/random.js';
+import { ValidationModule } from '../js/modules/validation.js';
+
+const level = key => ValidationModule.calculateKeyStrength(key).level;
+
+test('the word list is the EFF large list, unmodified', () => {
+    assert.equal(WORDS.length, 7776);
+    assert.equal(new Set(WORDS).size, 7776, 'no duplicates');
+    // The original file numbers each word with five dice (11111 to 66666), a tab, the word.
+    // Rebuilding it from the bundled words must give the published file exactly.
+    const dice = index => index.toString(6).padStart(5, '0').replace(/./g, digit => Number(digit) + 1);
+    const original = WORDS.map((word, index) => `${dice(index)}\t${word}\n`).join('');
+    assert.equal(createHash('sha256').update(original).digest('hex'),
+        'addd35536511597a02fa0a9ff1e5284677b8883b83e986e43f15a3db996b903e',
+        'SHA-256 of https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt');
+});
+
+test('the word list carries its attribution, and the README credits it', () => {
+    const source = read('js/modules/wordlist.js');
+    assert.match(source, /Electronic Frontier Foundation/);
+    assert.match(source, /Creative Commons Attribution/);
+    assert.match(source, /https:\/\/www\.eff\.org\/files\/2016\/07\/18\/eff_large_wordlist\.txt/);
+    assert.match(read('README.md'), /EFF Large Wordlist for Passphrases[\s\S]*Creative Commons Attribution/);
+});
+
+test('a generated passphrase is six words from the list, joined by hyphens', async () => {
+    assert.equal(PASSPHRASE_WORDS, 6);
+    const hyphenated = WORDS.filter(word => word.includes('-'));
+    assert.deepEqual(hyphenated, ['drop-down', 'felt-tip', 't-shirt', 'yo-yo'], 'the only list words that contain a hyphen');
+    for (let i = 0; i < 300; i++) {
+        const passphrase = await generatePassphrase();
+        assert.match(passphrase, /^[a-z]+(-[a-z]+){5,}$/);
+        // Take the words back out, allowing for the four hyphenated ones.
+        let rest = `${passphrase}-`;
+        let count = 0;
+        while (rest) {
+            const word = [...hyphenated, rest.slice(0, rest.indexOf('-'))].find(candidate => rest.startsWith(`${candidate}-`));
+            assert.ok(WORDS.includes(word), `"${word}" in "${passphrase}"`);
+            rest = rest.slice(word.length + 1);
+            count++;
+        }
+        assert.equal(count, 6, passphrase);
+    }
+    assert.equal((await generatePassphrase(3)).split('-').length >= 3, true);
+});
+
+test('every word can come out, and passphrases differ', async () => {
+    const seen = new Set();
+    const passphrases = new Set();
+    for (let i = 0; i < 400; i++) {
+        const passphrase = await generatePassphrase();
+        passphrases.add(passphrase);
+        for (const word of passphrase.split('-')) seen.add(word);
+    }
+    assert.equal(passphrases.size, 400);
+    assert.ok(seen.size > 1500, `2,400 draws from 7,776 words should give about 2,070 different words, saw ${seen.size}`);
+});
+
+test('acceptance: a generated six-word passphrase is strong', async () => {
+    for (let i = 0; i < 500; i++) {
+        const passphrase = await generatePassphrase();
+        assert.equal(level(passphrase), 'strong', passphrase);
+    }
+});
+
+// The sample above cannot show the unlucky cases, so these are checked directly.
+test('acceptance: the least favourable passphrases are still strong', () => {
+    const byLength = [...WORDS].sort((a, b) => a.length - b.length);
+    assert.equal(byLength[0].length, 3, 'the shortest words have 3 letters');
+    const shortest = byLength.slice(0, 6);
+    assert.equal(level(shortest.join('-')), 'strong', `six of the shortest words: ${shortest.join('-')}`);
+
+    // 12 list words contain a word the strength meter treats as common; each then counts as one character.
+    const discounted = WORDS.filter(word => ValidationModule.effectiveKeyLength(word) < Math.min(word.length, new Set(word).size * 3));
+    assert.equal(discounted.length, 12, discounted.join(' '));
+    for (const word of discounted) {
+        const passphrase = [word, ...shortest.slice(0, 5)].join('-');
+        assert.equal(level(passphrase), 'strong', `one discounted word with five of the shortest: ${passphrase}`);
+    }
+});

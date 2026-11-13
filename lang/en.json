@@ -608,5 +608,7 @@
   "generate_key_btn": "Random key",
   "generate_salt_btn": "Random salt",
   "key_generated": "Key generated. It is visible so that you can copy it. Share it with your contact separately from the message.",
-  "salt_generated": "Salt generated. Your contact needs the same salt, as well as the key, to decrypt."
+  "salt_generated": "Salt generated. Your contact needs the same salt, as well as the key, to decrypt.",
+  "generate_passphrase_btn": "Passphrase",
+  "generate_failed": "Could not generate a passphrase. Reload the app and try again."
 }

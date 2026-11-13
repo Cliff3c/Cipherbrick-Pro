@@ -14,7 +14,7 @@ import { QRModalModule } from './qrmodal.js';
 import { PayloadModule } from './payload.js';
 import { AudioTransmissionModule } from './audiotransmission.js';
 import { HardwareKeyModule } from './hardwarekey.js';
-import { generateStrongKey, generateRandomString } from './random.js';
+import { generateStrongKey, generateRandomString, generatePassphrase } from './random.js';
 
 // ---- Audio TX Protocol setting (localStorage-backed) ----
 const CB_TX_PROTOCOL_KEY = 'cb.txProtocol';
@@ -879,6 +879,16 @@ export class CipherBrickApp {
 
         document.getElementById('generateKeyBtn')?.addEventListener('click', () => {
             useGeneratedKey(generateStrongKey(32));
+        });
+
+        // Six random words: easier to read out or type than a random key, and still strong.
+        document.getElementById('generatePassphraseBtn')?.addEventListener('click', async () => {
+            try {
+                useGeneratedKey(await generatePassphrase());
+            } catch (err) {
+                console.error(err);
+                UIModule.showMessage(this.i18nStrings.generate_failed || 'Could not generate a passphrase. Reload the app and try again.', 'danger');
+            }
         });
 
         document.getElementById('generateSaltBtn')?.addEventListener('click', () => {

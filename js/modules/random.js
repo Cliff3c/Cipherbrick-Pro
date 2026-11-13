@@ -54,3 +54,15 @@ export function generateStrongKey(length) {
     const rest = Array.from({ length: length - required.length }, () => randomPick(everything));
     return shuffled([...required, ...rest]).join('');
 }
+
+// Number of words in a generated passphrase. Six words from a list of 7,776 give
+// 6 x log2(7776) = 77.5 bits, the usual recommendation for an offline-attack setting.
+export const PASSPHRASE_WORDS = 6;
+
+// Returns a passphrase of random words joined by hyphens, for example
+// "word-word-word-word-word-word". Words may repeat; each is an independent choice.
+// The word list (wordlist.js, about 60 KB) is loaded the first time this is called.
+export async function generatePassphrase(wordCount = PASSPHRASE_WORDS) {
+    const { WORDS } = await import('./wordlist.js');
+    return Array.from({ length: wordCount }, () => randomPick(WORDS)).join('-');
+}

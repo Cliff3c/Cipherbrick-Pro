@@ -190,6 +190,19 @@ async function switchTo(action) {
     await page.waitFor(`document.getElementById(${JSON.stringify(action + 'Btn')}).classList.contains('mode-button-active')`, `${action} mode`);
 }
 
+// Presses the Passphrase button and checks what lands in the key field.
+// The word list is loaded on first use, so this also proves the page can fetch it.
+async function generatePassphraseAndCheck() {
+    await page.evaluate(`document.getElementById('key').value = ''; 1`);
+    await click('generatePassphraseBtn');
+    await page.waitFor(`document.getElementById('key').value`, 'the passphrase');
+    const result = await keyAndSalt();
+    assert.match(result.key, /^[a-z]+(-[a-z]+){5,}$/, 'six lower-case words joined by hyphens');
+    assert.equal(result.keyShown, true, 'the passphrase is shown');
+    assert.equal(result.strength, 'Strong');
+    assert.match(result.message, /Key generated/);
+}
+
 test('Generate buttons fill in a strong key and a salt that then encrypt and decrypt', { skip }, async () => {
     await chooseMode('standard');
     await switchTo('encrypt');
@@ -210,6 +223,8 @@ test('Generate buttons fill in a strong key and a salt that then encrypt and dec
 
     await click('generateKeyBtn');
     assert.notEqual((await keyAndSalt()).key, afterKey.key, 'a second press gives a different key');
+
+    await generatePassphraseAndCheck();
 
     // The generated pair works: encrypt with it, then decrypt as the recipient would, typing it in.
     const { key, salt } = await keyAndSalt();
@@ -340,6 +355,8 @@ test('offline after a single visit: the app reloads and works', { skip }, async 
     await appReady();
     await encryptThenDecrypt('standard');
     await encryptThenDecrypt('simple');
+    await switchTo('encrypt');
+    await generatePassphraseAndCheck();   // the word list has not been loaded in this visit: it must come from the precache
     assertNoPageErrors('offline (a failed request here means a file is missing from APP_SHELL)');
 });
 
