@@ -1,6 +1,47 @@
 // /js/modules/qr.js
 
+// Error-correction level and size limits for generated QR codes.
+//
+// The numbers are what the bundled js/qrcode.min.js actually accepts (measured in Chrome
+// for every length from 1 to 3,000 bytes; the browser smoke test checks them):
+//
+//   level M (15% recovery): up to 2,328 bytes, no gaps
+//   level L  (7% recovery): up to 2,950 bytes, no gaps
+//   level H (30% recovery): up to 1,270 bytes, and it throws for 192 to 217 bytes
+//
+// Releases up to v1.1 used H for everything, so a long message (or one of about 96 to
+// 116 characters, which lands in that gap) could not be turned into a QR code at all.
+//
+// A QR code shown on a phone is limited by how small its squares get, not by damage,
+// so: level M while the code stays at version 15 or below (77 x 77 squares, about
+// 3 pixels each in the 256-pixel preview), and level L, which needs fewer squares for
+// the same data, for anything longer.
+const QR_LEVEL_M_MAX_BYTES = 409;   // largest payload a version-15 code holds at level M
+const QR_MAX_BYTES = 2950;          // largest payload the library can encode at all (level L, version 40)
+
 export class QRModule {
+    static get LEVEL_M_MAX_BYTES() { return QR_LEVEL_M_MAX_BYTES; }
+    static get MAX_BYTES() { return QR_MAX_BYTES; }
+
+    // Size of a payload as the QR library will store it: UTF-8 bytes, plus a 3-byte
+    // marker the library adds when the text is not plain ASCII. (CipherBrick payloads
+    // are always ASCII; the marker is counted so the limit stays right if that changes.)
+    static payloadByteLength(text) {
+        const bytes = new TextEncoder().encode(text).length;
+        return bytes === text.length ? bytes : bytes + 3;
+    }
+
+    // Returns 'M' or 'L' for a payload of this many bytes, or null if no QR code can hold it.
+    static errorCorrectionLevel(byteLength) {
+        if (byteLength > QR_MAX_BYTES) return null;
+        return byteLength <= QR_LEVEL_M_MAX_BYTES ? 'M' : 'L';
+    }
+
+    // True when this payload fits in a QR code.
+    static fitsInQRCode(text) {
+        return this.errorCorrectionLevel(this.payloadByteLength(text)) !== null;
+    }
+
     // Parses a payload string: CipherBrick|<mode>|[stealth|]<message>. Every way a payload
     // reaches the app (QR scan, audio, the Payload box, the message box) goes through here.
     // The label and the mode are matched in any letter case and whitespace around the
@@ -39,7 +80,13 @@ export class QRModule {
         return wrapped.stealth ? 'simple' : 'standard';
     }
 
+    // Renders the payload as a PNG and passes its data URL to callback.
+    // Returns false, without calling callback, when the payload does not fit in a QR code
+    // or the library refuses it; the caller tells the user.
     static generateQRCodePNG(text, callback) {
+        const level = this.errorCorrectionLevel(this.payloadByteLength(text));
+        if (!level) return false;
+
         const tmpDiv = document.createElement("div");
         tmpDiv.style.position = "absolute";
         tmpDiv.style.left = "-9999px";
@@ -49,14 +96,21 @@ export class QRModule {
         const size = 448;
         const padding = 20;
 
-        const qr = new QRCode(tmpDiv, {
-            text: text,
-            width: size,
-            height: size,
-            colorDark: "#000000",
-            colorLight: "#ffffff",
-            correctLevel: QRCode.CorrectLevel.H
-        });
+        try {
+            new QRCode(tmpDiv, {
+                text: text,
+                width: size,
+                height: size,
+                colorDark: "#000000",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel[level]
+            });
+        } catch (err) {
+            // The library throws when it cannot fit the data ("code length overflow").
+            console.warn("QR code generation failed:", err);
+            document.body.removeChild(tmpDiv);
+            return false;
+        }
 
         setTimeout(() => {
             try {
@@ -81,6 +135,7 @@ export class QRModule {
                 document.body.removeChild(tmpDiv);
             }
         }, 300);
+        return true;
     }
 
     static generateQRCodeSVG(text, containerId) {
@@ -93,7 +148,7 @@ export class QRModule {
             height: 320,
             colorDark: "#000000",
             colorLight: "#ffffff",
-            correctLevel: QRCode.CorrectLevel.H,
+            correctLevel: QRCode.CorrectLevel[this.errorCorrectionLevel(this.payloadByteLength(text)) || 'L'],
             render: "svg"
         });
 
