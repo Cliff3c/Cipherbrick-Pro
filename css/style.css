@@ -388,6 +388,20 @@ a:focus-visible {
     border-color: #4a4a4a;
 }
 
+/* The QR code in the QR dialog: as wide as the dialog allows (but never taller than
+   the screen), and enlarged or reduced without smoothing so every square keeps a hard edge. */
+.qr-code-image {
+    display: block;
+    width: 100%;
+    max-width: 70vh;
+    height: auto;
+    margin: 0 auto;
+    border-radius: 8px;
+    image-rendering: -webkit-optimize-contrast;
+    image-rendering: crisp-edges;
+    image-rendering: pixelated;
+}
+
 /* QR preview box */
 .qr-preview img {
     width: 200px;

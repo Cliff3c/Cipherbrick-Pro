@@ -80,6 +80,69 @@ export class QRModule {
         return wrapped.stealth ? 'simple' : 'standard';
     }
 
+    // Builds the QR code for a payload and returns its grid of squares ("modules"):
+    // { moduleCount, isDark(row, column) }. Throws if the library cannot fit the data.
+    //
+    // The bundled library (js/qrcode.min.js) has no public way to get the grid, so this
+    // reads two of its internal fields: _oDrawing (replaced, so the library does not draw
+    // an image nobody will use) and _oQRCode (the grid). If either is missing, for
+    // example after the library is replaced, it returns null and the caller falls back
+    // to the library's own image. tests/browser-smoke.test.js fails if that happens.
+    static moduleMatrix(text, level) {
+        const code = new QRCode(document.createElement("div"), { width: 64, height: 64, correctLevel: QRCode.CorrectLevel[level] });
+        if (!code._oDrawing || typeof code.makeImage !== "function" || typeof code.makeCode !== "function") return null;
+
+        code._oDrawing = { draw() { }, clear() { } };
+        code.makeImage = () => { };
+        code.makeCode(text);
+
+        const grid = code._oQRCode;
+        if (!grid || !Number.isInteger(grid.moduleCount) || typeof grid.isDark !== "function") return null;
+        return grid;
+    }
+
+    // Size of the picture drawn for a grid of moduleCount squares a side.
+    // Every square is a whole number of pixels, at least 4 (so a saved or shared image
+    // survives being resized by a messaging app) and enough to make the picture at least
+    // 448 pixels wide. The white border is 4 squares, as the QR standard asks.
+    static imageGeometry(moduleCount) {
+        const border = 4;
+        const squares = moduleCount + border * 2;
+        const pixelsPerSquare = Math.max(4, Math.ceil(448 / squares));
+        return { border, pixelsPerSquare, size: squares * pixelsPerSquare };
+    }
+
+    // Draws a grid as sharp black squares on white and returns a PNG data URL.
+    static drawMatrix(grid) {
+        const { border, pixelsPerSquare, size } = this.imageGeometry(grid.moduleCount);
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = "#000000";
+        for (let row = 0; row < grid.moduleCount; row++) {
+            for (let column = 0; column < grid.moduleCount; column++) {
+                if (grid.isDark(row, column)) {
+                    ctx.fillRect((column + border) * pixelsPerSquare, (row + border) * pixelsPerSquare, pixelsPerSquare, pixelsPerSquare);
+                }
+            }
+        }
+        return canvas.toDataURL("image/png");
+    }
+
+    // Turns a base64 data: URL (as drawMatrix returns) into a Blob, for copying or sharing.
+    // Done by hand because fetch() of a data: URL is blocked by the app's Content Security
+    // Policy (connect-src 'self').
+    static dataUrlToBlob(dataUrl) {
+        const [header, base64] = dataUrl.split(",");
+        const type = header.match(/^data:([^;]+);base64$/)?.[1];
+        if (!type) throw new Error("not a base64 data URL");
+        return new Blob([Uint8Array.from(atob(base64), c => c.charCodeAt(0))], { type });
+    }
+
     // Renders the payload as a PNG and passes its data URL to callback.
     // Returns false, without calling callback, when the payload does not fit in a QR code
     // or the library refuses it; the caller tells the user.
@@ -87,6 +150,26 @@ export class QRModule {
         const level = this.errorCorrectionLevel(this.payloadByteLength(text));
         if (!level) return false;
 
+        let grid;
+        try {
+            grid = this.moduleMatrix(text, level);
+        } catch (err) {
+            // The library throws when it cannot fit the data ("code length overflow").
+            console.warn("QR code generation failed:", err);
+            return false;
+        }
+
+        if (grid) {
+            callback(this.drawMatrix(grid));
+            return true;
+        }
+        return this.generateLibraryImage(text, level, callback);
+    }
+
+    // Fallback for generateQRCodePNG: the image the library draws itself, 448 pixels wide
+    // whatever the number of squares (so their edges are blurred), with a white border.
+    // Used only if the library's internals are not what moduleMatrix expects.
+    static generateLibraryImage(text, level, callback) {
         const tmpDiv = document.createElement("div");
         tmpDiv.style.position = "absolute";
         tmpDiv.style.left = "-9999px";
@@ -106,12 +189,12 @@ export class QRModule {
                 correctLevel: QRCode.CorrectLevel[level]
             });
         } catch (err) {
-            // The library throws when it cannot fit the data ("code length overflow").
             console.warn("QR code generation failed:", err);
             document.body.removeChild(tmpDiv);
             return false;
         }
 
+        // The library may fill its canvas a moment after it returns (it does on some Android browsers).
         setTimeout(() => {
             try {
                 const canvas = tmpDiv.querySelector("canvas");
@@ -127,10 +210,9 @@ export class QRModule {
                 ctx.fillRect(0, 0, paddedSize, paddedSize);
                 ctx.drawImage(canvas, padding, padding, size, size);
 
-                const dataURL = paddedCanvas.toDataURL("image/png");
-                callback(dataURL);
+                callback(paddedCanvas.toDataURL("image/png"));
             } catch (err) {
-                console.error("❌ QR code PNG generation failed:", err);
+                console.error("QR code PNG generation failed:", err);
             } finally {
                 document.body.removeChild(tmpDiv);
             }

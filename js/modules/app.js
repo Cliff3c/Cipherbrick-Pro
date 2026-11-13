@@ -339,11 +339,12 @@ export class CipherBrickApp {
                 if (holder) {
                     holder.innerHTML = '';
                     const started = QRModule.generateQRCodePNG(payload, (imgSrc) => {
+                        // Sized by the .qr-code-image rule in style.css: as wide as the
+                        // dialog allows, scaled without smoothing so the squares stay sharp.
                         const img = document.createElement('img');
                         img.src = imgSrc;
-                        img.width = 256; img.height = 256;
-                        img.style.border = '2px solid #2d2d2d';
-                        img.style.borderRadius = '8px';
+                        img.alt = 'QR code';
+                        img.className = 'qr-code-image';
                         holder.appendChild(img);
                     });
                     if (!started) return tooLong();

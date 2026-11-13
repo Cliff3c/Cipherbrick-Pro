@@ -104,9 +104,10 @@ export class QRModalModule {
         const img = document.createElement('img');
         img.src = dataUrl;
         img.alt = 'QR Code';
+        // As large as the screen allows, square, and scaled without smoothing.
         img.style.cssText = `
-            display:block; max-width:calc(100vw - 120px); max-height:calc(100vh - 200px);
-            width:auto; height:auto;
+            display:block; width:min(calc(100vw - 120px), calc(100vh - 200px)); height:auto;
+            image-rendering:pixelated;
         `;
 
         qrContainer.appendChild(img);

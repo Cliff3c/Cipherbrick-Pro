@@ -36,7 +36,9 @@ test('no QR code is generated at level H any more', () => {
     for (const file of ['qr.js', 'qrmodal.js', 'ui.js', 'app.js']) {
         assert.doesNotMatch(read(`js/modules/${file}`), /CorrectLevel\.[HQ]\b/, `${file} still asks for level H or Q`);
     }
-    assert.equal((read('js/modules/qr.js').match(/CorrectLevel\[/g) || []).length, 2, 'both QR renderers take their level from errorCorrectionLevel');
+    // Every place that builds a QR code takes its level as a variable, chosen by errorCorrectionLevel.
+    assert.doesNotMatch(read('js/modules/qr.js'), /CorrectLevel\.[A-Z]\b/);
+    assert.ok((read('js/modules/qr.js').match(/CorrectLevel\[/g) || []).length >= 1);
 });
 
 // 3.3: what a 500-character message becomes in each mode, and whether a QR code can hold it.

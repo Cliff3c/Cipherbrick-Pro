@@ -420,8 +420,115 @@ test('QR codes: the limits written in qr.js are the bundled library\'s real limi
     assertNoPageErrors('probing the QR library');
 });
 
+// The picture is drawn from the library's grid of squares, which the library does not
+// offer publicly. If a future copy of js/qrcode.min.js drops the two internal fields this
+// relies on, the app silently falls back to the library's own blurred image; this test is
+// what makes that visible.
+test('QR codes: the bundled library still exposes the grid the sharp picture is drawn from', { skip }, async () => {
+    const internals = await page.evaluate(`(() => {
+        const code = new QRCode(document.createElement('div'), { text: 'abc', width: 64, height: 64, correctLevel: QRCode.CorrectLevel.M });
+        return { drawing: typeof code._oDrawing?.draw, grid: typeof code._oQRCode?.isDark, moduleCount: code._oQRCode?.moduleCount, makeImage: typeof code.makeImage, makeCode: typeof code.makeCode };
+    })()`);
+    assert.deepEqual(internals, { drawing: 'function', grid: 'function', moduleCount: 21, makeImage: 'function', makeCode: 'function' });
+    const grid = await page.evaluate(`import('/js/modules/qr.js').then(({ QRModule }) => { const grid = QRModule.moduleMatrix('abc', 'M'); return grid && { moduleCount: grid.moduleCount, corner: grid.isDark(0, 0) }; })`);
+    assert.deepEqual(grid, { moduleCount: 21, corner: true }, 'QRModule.moduleMatrix returns the grid (null would mean the fallback is in use)');
+});
+
+// Makes the picture for a payload of `bytes` bytes and checks every pixel of it against the grid.
+const qrPicture = bytes => page.evaluate(`import('/js/modules/qr.js').then(async ({ QRModule }) => {
+    const text = 'CipherBrick|encrypt|CB2:' + 'Ab3+'.repeat(1000).slice(0, ${bytes} - 24);
+    const level = QRModule.errorCorrectionLevel(QRModule.payloadByteLength(text));
+    const grid = QRModule.moduleMatrix(text, level);
+    let dataUrl; const started = QRModule.generateQRCodePNG(text, url => { dataUrl = url; });
+    const image = new Image(); image.src = dataUrl; await image.decode();
+    const canvas = document.createElement('canvas'); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+    const context = canvas.getContext('2d'); context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    const px = canvas.width / (grid.moduleCount + 8);
+    let wrong = 0, grey = 0;
+    for (let y = 0; y < canvas.height; y++) for (let x = 0; x < canvas.width; x++) {
+        const value = pixels[(y * canvas.width + x) * 4];
+        if (value !== 0 && value !== 255) grey++;
+        const row = Math.floor(y / px) - 4, column = Math.floor(x / px) - 4;
+        const inside = row >= 0 && column >= 0 && row < grid.moduleCount && column < grid.moduleCount;
+        if ((value === 0) !== (inside && grid.isDark(row, column))) wrong++;
+    }
+    return { started, level, version: (grid.moduleCount - 17) / 4, squares: grid.moduleCount, width: image.naturalWidth, height: image.naturalHeight, pixelsPerSquare: px, wrong, grey };
+})`);
+
+test('QR codes: the picture has whole pixels per square (4 or more) and a white border of 4 squares', { skip }, async () => {
+    // [payload bytes, version, squares a side, pixels per square, picture width]
+    const cases = [[100, 6, 41, 10, 490], [409, 15, 77, 6, 510], [728, 19, 93, 5, 505], [1260, 25, 117, 4, 500], [2062, 33, 149, 4, 628], [2950, 40, 177, 4, 740]];
+    for (const [bytes, version, squares, pixelsPerSquare, width] of cases) {
+        const picture = await qrPicture(bytes);
+        assert.deepEqual(
+            { started: picture.started, version: picture.version, squares: picture.squares, pixelsPerSquare: picture.pixelsPerSquare, width: picture.width, height: picture.height },
+            { started: true, version, squares, pixelsPerSquare, width, height: width }, `${bytes} bytes`);
+        assert.equal(picture.grey, 0, `${bytes} bytes: every pixel is pure black or pure white`);
+        assert.equal(picture.wrong, 0, `${bytes} bytes: every pixel matches the grid, and the border is white`);
+    }
+    assertNoPageErrors('drawing QR pictures');
+});
+
+test('QR codes: the picture decodes, and the dialog shows it at full width without smoothing', { skip }, async () => {
+    // The app's own scanner library reads the picture back (fixed payloads, so the result does not vary).
+    const decoded = await page.evaluate(`import('/js/modules/qr.js').then(async ({ QRModule }) => {
+        const host = Object.assign(document.createElement('div'), { id: 'smokeScanHost' });
+        host.style.cssText = 'position:fixed;left:0;top:0;opacity:0.01';
+        document.body.appendChild(host);
+        const results = [];
+        for (const bytes of [100, 728]) {
+            const text = 'CipherBrick|encrypt|CB2:' + 'Ab3+'.repeat(1000).slice(0, bytes - 24);
+            let dataUrl; QRModule.generateQRCodePNG(text, url => { dataUrl = url; });
+            const blob = QRModule.dataUrlToBlob(dataUrl);
+            const size = QRModule.imageGeometry(QRModule.moduleMatrix(text, QRModule.errorCorrectionLevel(bytes)).moduleCount).size;
+            host.style.width = host.style.height = size + 'px';
+            const reader = new Html5Qrcode('smokeScanHost', { verbose: false });
+            results.push(await reader.scanFile(new File([blob], 'qr.png', { type: 'image/png' }), false).then(read => read === text, () => false));
+            try { reader.clear(); } catch {}
+        }
+        host.remove();
+        return results;
+    })`);
+    assert.deepEqual(decoded, [true, true], 'pictures of 100 and 728 bytes read back as the same text');
+
+    await chooseMode('standard');
+    const result = await encryptAndPressQR('x'.repeat(100), '', { keepOpen: true });
+    assert.equal(result.outcome, 'code');
+    const shown = await page.evaluate(`(() => {
+        const image = document.querySelector('#qrModalPreview img');
+        const style = getComputedStyle(image);
+        return { rendering: style.imageRendering, fixedWidth: image.getAttribute('width'), natural: image.naturalWidth,
+                 fillsDialog: Math.abs(image.getBoundingClientRect().width - Math.min(document.getElementById('qrModalPreview').clientWidth, window.innerHeight * 0.7)) < 1,
+                 square: Math.abs(image.getBoundingClientRect().width - image.getBoundingClientRect().height) < 1 };
+    })()`);
+    assert.deepEqual(shown, { rendering: 'pixelated', fixedWidth: null, natural: 455, fillsDialog: true, square: true });
+
+    await closeQRDialog();
+    assertNoPageErrors('showing the QR dialog');
+});
+
+test('QR codes: if the library hides its grid, the app falls back to the library\'s own picture', { skip }, async () => {
+    // Stand in for a different copy of the library: same behaviour, internal drawing field gone.
+    const fallback = await page.evaluate(`import('/js/modules/qr.js').then(async ({ QRModule }) => {
+        const Real = window.QRCode;
+        window.QRCode = function (element, options) { const code = new Real(element, options); delete code._oDrawing; return code; };
+        window.QRCode.CorrectLevel = Real.CorrectLevel;
+        try {
+            const text = 'CipherBrick|encrypt|CB2:' + 'Ab3+'.repeat(40);
+            const grid = QRModule.moduleMatrix(text, 'M');
+            const dataUrl = await new Promise(resolve => { if (!QRModule.generateQRCodePNG(text, resolve)) resolve(null); });
+            const image = new Image(); image.src = dataUrl; await image.decode();
+            const tooLong = QRModule.generateQRCodePNG('a'.repeat(2951), () => {});
+            return { grid, width: image.naturalWidth, tooLong };
+        } finally { window.QRCode = Real; }
+    })`);
+    assert.deepEqual(fallback, { grid: null, width: 488, tooLong: false }, 'the 488-pixel library picture, and too-long payloads still refused');
+    assertNoPageErrors('using the fallback picture');
+});
+
 // Encrypts `message` in the current mode and presses QR. Returns what happened.
-async function encryptAndPressQR(message, fill = '') {
+async function encryptAndPressQR(message, fill = '', { keepOpen = false } = {}) {
     await switchTo('encrypt');
     await page.evaluate(`(() => {
         document.getElementById('key').value = ${JSON.stringify(KEY)};
@@ -444,11 +551,13 @@ async function encryptAndPressQR(message, fill = '') {
         message: await page.evaluate(`document.getElementById('messageBox').textContent`),
         dialogOpen: await page.evaluate(`document.getElementById('qrModal').classList.contains('show')`),
     };
-    if (result.dialogOpen) {
-        await page.evaluate(`bootstrap.Modal.getInstance(document.getElementById('qrModal')).hide()`);
-        await page.waitFor(`!document.getElementById('qrModal').classList.contains('show') && bootstrap.Modal.getInstance(document.getElementById('qrModal'))._isTransitioning === false`, 'the QR dialog to close');
-    }
+    if (result.dialogOpen && !keepOpen) await closeQRDialog();
     return result;
+}
+
+async function closeQRDialog() {
+    await page.evaluate(`bootstrap.Modal.getInstance(document.getElementById('qrModal')).hide()`);
+    await page.waitFor(`!document.getElementById('qrModal').classList.contains('show') && bootstrap.Modal.getInstance(document.getElementById('qrModal'))._isTransitioning === false`, 'the QR dialog to close');
 }
 
 const RUSSIAN_500 = 'Съешь же ещё этих мягких французских булок, да выпей чаю. '.repeat(10).slice(0, 500);
