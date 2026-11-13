@@ -370,9 +370,8 @@ export class CipherBrickApp {
                     return;
                 }
 
-                // Browser: Your working code
                 try {
-                    const blob = await (await fetch(img.src)).blob();
+                    const blob = QRModule.dataUrlToBlob(img.src);   // not fetch(): see dataUrlToBlob
                     await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
                     UIModule.showMessage(this.i18nStrings.qr_copied || 'QR copied to clipboard!', 'success');
                 } catch (err) {

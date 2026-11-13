@@ -504,6 +504,14 @@ test('QR codes: the picture decodes, and the dialog shows it at full width witho
     })()`);
     assert.deepEqual(shown, { rendering: 'pixelated', fixedWidth: null, natural: 455, fillsDialog: true, square: true });
 
+    // The dialog's Copy button puts the picture on the clipboard. (v1.1 fetched the picture's
+    // data: URL, which the app's own Content Security Policy forbids, so Copy always failed.)
+    await page.evaluate(`window.__copiedImages = []; navigator.clipboard.write = async items => { for (const item of items) for (const type of item.types) window.__copiedImages.push([type, (await item.getType(type)).size]); }; document.getElementById('qrModalCopy').click(); 1`);
+    await page.waitFor(`document.getElementById('messageBox').textContent === 'QR copied to clipboard!'`, 'the "QR copied" message');
+    const copied = await page.evaluate(`window.__copiedImages`);
+    assert.equal(copied.length, 1);
+    assert.equal(copied[0][0], 'image/png');
+    assert.ok(copied[0][1] > 500, `a PNG of ${copied[0][1]} bytes`);
     await closeQRDialog();
     assertNoPageErrors('showing the QR dialog');
 });
