@@ -78,7 +78,13 @@ test('the four penalties are kept: predictable parts count as one character', ()
     assert.equal(length('kzqvytrewqbm'), 7, 'keyboard run backwards');
     assert.equal(length('kzqv1987bmhw'), 9, 'year');
     assert.equal(length('kzqvaaaaaabm'), 7, 'repeated character');
-    assert.equal(length('abababababababab'), 6, 'two distinct characters');
+    assert.equal(length('abababababababab'), 3, 'a repeated pair: the pair, then one character for all the repeats');
+    assert.equal(length('kzqvkzqvkzqv'), 5, 'a repeated sequence: the sequence, then one character');
+    assert.equal(length('kzqvhwtbkzqv'), 9, 'a sequence that comes back later counts as one character too');
+    assert.equal(length('kzkzkzkzhwhwhwhw'), 6, 'two repeated pairs');
+    assert.equal(length('Kz7!qvKz7!qvKz7!'), 7, 'a repeat that stops part-way');
+    assert.equal(length('kzqvhw-kzq-hwt'), 14, 'repeats of fewer than 4 characters are left alone');
+    assert.equal(length('abcdeacebdadbecaedcb'), 15, 'five distinct characters count for 15 at most, whatever the length');
     assert.equal(length('aaaaaaaaaaaaaaaaaaaaaaaa'), 1);
     assert.equal(length('passwordpasswordpassword'), 1);
 
@@ -90,6 +96,33 @@ test('the four penalties are kept: predictable parts count as one character', ()
     assert.equal(level('Password1!'), 'weak');
     assert.equal(level('iloveyou2024'), 'weak');
     assert.equal(level('MyDogRex2019!'), 'moderate', 'the year counts once; the rest is long enough to be moderate');
+});
+
+// Added at the owner's request after the Phase 2 review.
+test('acceptance: a repeated sequence is never strong, however long the key', () => {
+    for (const key of ['iloveyouiloveyouiloveyou', 'abcabcabcabcabcabcabc', 'letmeinletmeinletmein']) {
+        assert.notEqual(level(key), 'strong', key);
+        assert.equal(level(key), 'weak', key);
+    }
+    // The same with nothing else wrong with the repeated part: no common word, every kind of character.
+    assert.equal(level('Kz7!qv'), 'weak');
+    for (const key of ['Kz7!qvKz7!qvKz7!qv', 'Kz7!qv'.repeat(6), 'xK7!'.repeat(8), 'kzqvhwtb'.repeat(4), 'ab'.repeat(20), 'Aa1!'.repeat(64)]) {
+        assert.equal(level(key), 'weak', key);
+    }
+    assert.notEqual(level('kzqvhwtb-kzqvhwtb-kzqvhwtb'), 'strong', 'a repeated word with separators');
+    // A very long key is still examined, and quickly.
+    assert.equal(level('Kz7!qv'.repeat(200)), 'weak', '1,200 characters of one pattern');
+    assert.equal(level('Kz7!qvhw'.repeat(40)), 'weak', '320 characters of one pattern');
+    const pasted = Array.from({ length: 200000 }, (_, i) => 'abc'[(i * 7 + (i >> 3)) % 3]).join('');
+    const started = performance.now();
+    ValidationModule.calculateKeyStrength(pasted);
+    assert.ok(performance.now() - started < 500, 'a 200,000-character paste is rated without freezing the page');
+});
+
+test('a key that merely contains a doubled letter or syllable is not marked down much', () => {
+    assert.equal(ValidationModule.effectiveKeyLength('balloon-coffee-banana'), 21, 'doubled letters and the "an" of "banana" are too short to count as repeats');
+    assert.equal(level('correcthorsebatterystaple'), 'strong');
+    assert.equal(level('The cat sat on 9 mats!'), 'strong', 'the example from the Help page');
 });
 
 test('long keys are not sunk by one predictable part', () => {

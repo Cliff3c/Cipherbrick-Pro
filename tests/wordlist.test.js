@@ -77,11 +77,17 @@ test('acceptance: the least favourable passphrases are still strong', () => {
     const shortest = byLength.slice(0, 6);
     assert.equal(level(shortest.join('-')), 'strong', `six of the shortest words: ${shortest.join('-')}`);
 
-    // 12 list words contain a word the strength meter treats as common; each then counts as one character.
+    // 13 list words are marked down by the strength meter on their own: 12 contain a word it
+    // treats as common (and then count as one character), and "alfalfa" repeats itself.
     const discounted = WORDS.filter(word => ValidationModule.effectiveKeyLength(word) < Math.min(word.length, new Set(word).size * 3));
-    assert.equal(discounted.length, 12, discounted.join(' '));
+    assert.equal(discounted.length, 13, discounted.join(' '));
     for (const word of discounted) {
         const passphrase = [word, ...shortest.slice(0, 5)].join('-');
         assert.equal(level(passphrase), 'strong', `one discounted word with five of the shortest: ${passphrase}`);
     }
+
+    // The same word drawn twice is a repeat, and is marked down like any other. With the
+    // list's shortest words that is the one way to fall below Strong; the chance of any
+    // six-word draw doing so was 0 in 300,000 when this test was written.
+    assert.equal(level('aim-aim-aim-aim-aim-aim'), 'weak');
 });

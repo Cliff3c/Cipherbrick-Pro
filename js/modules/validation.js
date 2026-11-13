@@ -16,17 +16,50 @@ export class ValidationModule {
     //
     // A common word, a keyboard run (forwards or backwards) or a year counts as one
     // character, and so does a run of three or more of the same character: that is
-    // roughly what each costs an attacker to guess. A key built from very few distinct
-    // characters ("abababab…") counts for at most three times that number.
+    // roughly what each costs an attacker to guess. A stretch that repeats an earlier
+    // part of the key counts as one character too (see withoutRepeats). A key built from
+    // very few distinct characters counts for at most three times that number.
+    //
+    // Only the first 1,000 characters are examined. That is far more than any rating
+    // needs, and it keeps the search for repeats (which slows with the square of the
+    // length) to a few milliseconds if someone pastes a very long text.
     static effectiveKeyLength(key) {
-        let text = key.toLowerCase();
+        let text = key.slice(0, 1000).toLowerCase();
         for (const word of COMMON_WORDS) text = text.split(word).join(PREDICTABLE);
         for (const run of KEYBOARD_SEQS) text = text.split(run).join(PREDICTABLE).split(reversed(run)).join(PREDICTABLE);
         text = text.replace(/(19|20)\d{2}/g, PREDICTABLE);
         text = text.replace(/(.)\1{2,}/gsu, '$1');
+        text = this.withoutRepeats(text);
 
         const characters = [...text];
         return Math.min(characters.length, new Set(characters).size * 3);
+    }
+
+    // Replaces every stretch of 4 or more characters that repeats an earlier part of the
+    // key with a single PREDICTABLE character: "abcabcabcabc" keeps "abc" and one more
+    // character, and so does "Kz7!qv-then-Kz7!qv" for its second "Kz7!qv".
+    // (Shorter repeats are left alone: ordinary words share plenty of 2- and 3-letter runs.)
+    static withoutRepeats(text) {
+        const characters = [...text];
+        let result = '';
+        let position = 0;
+        while (position < characters.length) {
+            // Longest run starting here that also starts somewhere earlier (the two may overlap).
+            let longest = 0;
+            for (let earlier = 0; earlier < position; earlier++) {
+                let length = 0;
+                while (position + length < characters.length && characters[earlier + length] === characters[position + length]) length++;
+                if (length > longest) longest = length;
+            }
+            if (longest >= 4) {
+                result += PREDICTABLE;
+                position += longest;
+            } else {
+                result += characters[position];
+                position++;
+            }
+        }
+        return result;
     }
 
     // Rates a key. Returns { level, effectiveLength, percent }.
