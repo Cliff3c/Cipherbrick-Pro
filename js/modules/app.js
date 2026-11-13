@@ -1204,19 +1204,6 @@ export class CipherBrickApp {
     _b64ToBytes(b64) {
         return Uint8Array.from(atob(b64), c => c.charCodeAt(0));
     }
-    _randBytesB64(n = 32) {
-        const a = new Uint8Array(n);
-        crypto.getRandomValues(a);
-        return this._bytesToB64(a.buffer);
-    }
-    _randSalt(len = 16) {
-        const cs = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-        const rnd = new Uint8Array(len);
-        crypto.getRandomValues(rnd);
-        let s = '';
-        for (let i = 0; i < len; i++) s += cs[rnd[i] % cs.length];
-        return s;
-    }
     async _exportPkcs8B64(privKey) { // optional: show private for export/debug section
         const pkcs8 = await crypto.subtle.exportKey('pkcs8', privKey);
         return this._bytesToB64(pkcs8);

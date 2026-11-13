@@ -2,6 +2,7 @@
 import { UIModule } from './ui.js';
 import { ClipboardModule } from './clipboard.js';
 import { stripPadding, base64Candidates, base64ToBinaryString } from './base64.js';
+import { generateRandomString, generateStrongKey } from './random.js';
 
 export class WizardModule {
     constructor(app) {
@@ -922,39 +923,13 @@ export class WizardModule {
         } catch { container.classList.add('d-none'); }
     }
 
-    #unbiasedPick(charset) {
-        const max = 256 - (256 % charset.length);
-        let byte;
-        do { byte = crypto.getRandomValues(new Uint8Array(1))[0]; } while (byte >= max);
-        return charset[byte % charset.length];
-    }
-
+    // Key and salt generation lives in random.js, shared with the main form's Generate buttons.
     generateRandomString(length) {
-        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-        return Array.from({ length }, () => this.#unbiasedPick(chars)).join('');
+        return generateRandomString(length);
     }
 
     generateStrongKey(length) {
-        const lower   = 'abcdefghijklmnopqrstuvwxyz';
-        const upper   = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-        const digits  = '0123456789';
-        const symbols = '!@#$%^&*-_+';
-        const all     = lower + upper + digits + symbols;
-
-        // Guarantee at least one character from each category
-        const pick = (charset) => this.#unbiasedPick(charset);
-        const required = [pick(lower), pick(upper), pick(digits), pick(symbols)];
-
-        const remaining = Array.from({ length: length - required.length }, () => this.#unbiasedPick(all));
-
-        // Shuffle the combined array using crypto random values
-        const combined = [...required, ...remaining];
-        const shuffleBytes = crypto.getRandomValues(new Uint8Array(combined.length));
-        return combined
-            .map((char, i) => ({ char, sort: shuffleBytes[i] }))
-            .sort((a, b) => a.sort - b.sort)
-            .map(x => x.char)
-            .join('');
+        return generateStrongKey(length);
     }
 
     async encryptWithSharedSecret(plaintext, sharedSecret) {
