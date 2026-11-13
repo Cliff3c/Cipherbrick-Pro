@@ -1,15 +1,15 @@
 // /js/modules/wordlist.js
 // Word list for the passphrase generator (see generatePassphrase in random.js).
 //
-// This is the "EFF Large Wordlist for Passphrases": 7,776 words, in the original order,
-// with nothing added, removed or changed. Only the dice numbers at the start of each
-// line of the original file have been left out (tests/wordlist.test.js rebuilds that
-// file from this one and checks its SHA-256).
+// EFF Large Wordlist, by Joseph Bonneau and EFF, CC BY 3.0 US.
 //
-//   Source:  https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt
-//   About:   https://www.eff.org/dice
-//   Author:  Electronic Frontier Foundation
-//   Licence: Creative Commons Attribution (CC BY), see https://www.eff.org/copyright
+//   List:    https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt
+//   About:   https://www.eff.org/deeplinks/2016/07/new-wordlists-random-passphrases
+//   Licence: https://creativecommons.org/licenses/by/3.0/us/
+//
+// All 7,776 words, in the original order, with nothing added, removed or changed. Only
+// the dice numbers at the start of each line of the original file have been left out
+// (tests/wordlist.test.js rebuilds that file from this one and checks its SHA-256).
 //
 // Loaded only when a passphrase is first generated, so it costs nothing at startup.
 export const WORDS = `

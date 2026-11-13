@@ -22,12 +22,38 @@ test('the word list is the EFF large list, unmodified', () => {
         'SHA-256 of https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt');
 });
 
-test('the word list carries its attribution, and the README credits it', () => {
+test('the word list is credited as the owner specified, in the file and in the README', () => {
+    const LIST = 'https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt';
+    const LICENCE = 'https://creativecommons.org/licenses/by/3.0/us/';
     const source = read('js/modules/wordlist.js');
-    assert.match(source, /Electronic Frontier Foundation/);
-    assert.match(source, /Creative Commons Attribution/);
-    assert.match(source, /https:\/\/www\.eff\.org\/files\/2016\/07\/18\/eff_large_wordlist\.txt/);
-    assert.match(read('README.md'), /EFF Large Wordlist for Passphrases[\s\S]*Creative Commons Attribution/);
+    assert.ok(source.includes('EFF Large Wordlist, by Joseph Bonneau and EFF, CC BY 3.0 US'));
+    assert.ok(source.includes(LIST) && source.includes(LICENCE));
+
+    const readme = read('README.md');
+    assert.ok(readme.includes(`[EFF Large Wordlist](${LIST}), by Joseph Bonneau and EFF, [CC BY 3.0 US](${LICENCE})`));
+});
+
+// The owner's requirement: lowercase words joined by single hyphens, with no spaces,
+// because iOS rewrites double spaces and double hyphens.
+test('passphrase format: lowercase words, single hyphens, nothing else', async () => {
+    // Every list word is lowercase letters, and four of them have one hyphen inside
+    // ("t-shirt"). None starts or ends with a hyphen, so joining can never make "--".
+    for (const word of WORDS) {
+        assert.match(word, /^[a-z]+(-[a-z]+)?$/, word);
+    }
+    for (let i = 0; i < 2000; i++) {
+        const passphrase = await generatePassphrase();
+        assert.match(passphrase, /^[a-z]+(-[a-z]+)+$/, passphrase);
+        assert.ok(!passphrase.includes('--'), `double hyphen in ${passphrase}`);
+        assert.ok(!/\s/.test(passphrase), `whitespace in ${passphrase}`);
+        assert.equal(passphrase, passphrase.toLowerCase());
+        assert.equal(passphrase, passphrase.trim());
+        assert.ok(!passphrase.startsWith('-') && !passphrase.endsWith('-'));
+    }
+    // The unluckiest draw for hyphens: six of the words that contain one.
+    const worst = ['t-shirt', 'yo-yo', 'drop-down', 'felt-tip', 't-shirt', 'yo-yo'].join('-');
+    assert.match(worst, /^[a-z]+(-[a-z]+)+$/);
+    assert.ok(!worst.includes('--'));
 });
 
 test('a generated passphrase is six words from the list, joined by hyphens', async () => {

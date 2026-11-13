@@ -122,7 +122,7 @@ Issues and pull requests are welcome. If you find a bug or have a feature sugges
 
 ## Third-party material
 
-- **Passphrase word list.** The passphrase generator uses the [EFF Large Wordlist for Passphrases](https://www.eff.org/dice) by the Electronic Frontier Foundation, unmodified, under a [Creative Commons Attribution licence](https://www.eff.org/copyright). It is in [js/modules/wordlist.js](js/modules/wordlist.js).
+- **Passphrase word list.** The passphrase generator uses the [EFF Large Wordlist](https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt), by Joseph Bonneau and EFF, [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/). The list is unmodified and is in [js/modules/wordlist.js](js/modules/wordlist.js).
 
 ## License
 
