@@ -40,10 +40,15 @@ for (const simpleMode of [false, true]) {
     test(`${mode}: v1.1 reads current output`, async () => {
         // Message lengths 1..12 exercise every base64 padding length.
         const messages = [...MESSAGES, ...Array.from({ length: 12 }, (_, i) => 'm'.repeat(i + 1))];
+        const lengthsSeen = new Set();
         for (const message of messages) {
             const ciphertext = await current.CryptoModule.encrypt('compat key', 'compat-salt', message, simpleMode);
             assert.equal(await v11Decrypt('compat key', 'compat-salt', ciphertext, simpleMode), message);
+            lengthsSeen.add(ciphertext.slice(4).length % 4);
+            // v1.2 writes Standard-mode bodies without "=" padding (1.3); Simple-mode bodies are unchanged (1.4).
+            assert.equal(ciphertext.includes('='), simpleMode, `${mode} output ${simpleMode ? 'keeps' : 'has no'} "="`);
         }
+        assert.deepEqual([...lengthsSeen].sort(), simpleMode ? [0] : [0, 2, 3], 'every body length v1.1 would have padded differently');
     });
 
     test(`${mode}: current reads v1.1 output`, async () => {
@@ -72,16 +77,20 @@ test('HKPM: v1.1 reads current output, and current reads v1.1 output', async () 
     const bobPublic = await newBob.getPublicKey();
 
     const seenPaddings = new Set();
+    const lengthsSeen = new Set();
     const messages = [...MESSAGES, ...Array.from({ length: 12 }, (_, i) => 'm'.repeat(i + 1))];
     for (const message of messages) {
         const fromNew = await newAlice.encryptMessage(bobPublic, message);
         assert.deepEqual(await oldBob.decryptMessage(fromNew), { plaintext: message, senderPublicKey: alicePublic }, 'v1.1 reads current');
+        assert.ok(!fromNew.includes('='), 'current output has no "=" padding (1.1)');
+        lengthsSeen.add(fromNew.slice(6).length % 4);
 
         const fromOld = await oldAlice.encryptMessage(bobPublic, message);
         assert.deepEqual(await newBob.decryptMessage(fromOld), { plaintext: message, senderPublicKey: alicePublic }, 'current reads v1.1');
         seenPaddings.add(fromOld.length - fromOld.replace(/=+$/, '').length);
     }
     assert.deepEqual([...seenPaddings].sort(), [0, 1, 2], 'v1.1 output covered every padding length');
+    assert.deepEqual([...lengthsSeen].sort(), [0, 2, 3], 'v1.1 read unpadded output of every length it would have padded differently');
 });
 
 test('Key Exchange: v1.1 opens current share strings, and current opens v1.1 share strings', async () => {
@@ -90,6 +99,7 @@ test('Key Exchange: v1.1 opens current share strings, and current opens v1.1 sha
 
     for (let i = 0; i < 5; i++) {
         const fromNew = await createShareString(await makeWizard(current, senderKeys), recipientKeys.publicKey);
+        assert.ok(!fromNew.shareString.includes('='), 'current share string has no "=" padding (1.1)');
         assert.deepEqual(await openShareString(await makeWizard(v11, recipientKeys), fromNew.shareString),
             { key: fromNew.key, salt: fromNew.salt }, 'v1.1 opens current');
 
@@ -97,4 +107,21 @@ test('Key Exchange: v1.1 opens current share strings, and current opens v1.1 sha
         assert.deepEqual(await openShareString(await makeWizard(current, recipientKeys), fromOld.shareString),
             { key: fromOld.key, salt: fromOld.salt }, 'current opens v1.1');
     }
+});
+
+// A share string's length, and so the padding v1.1 would have written, depends on whether
+// the sender's public key is in raw form (as generated) or SPKI form (as some users import).
+test('Key Exchange: v1.1 opens unpadded share strings whichever form the sender key has', async () => {
+    const recipientKeys = await generateWizardKeys(current);
+    const keyx = new current.KeyExchangeModule({});
+    const lengthsSeen = new Set();
+    for (const form of ['raw', 'spki']) {
+        const senderKeys = await generateWizardKeys(current);
+        if (form === 'spki') senderKeys.publicKey = await keyx.exportPublicKeySpki(await keyx.importPublicKeyAuto(senderKeys.publicKey));
+        const { shareString, key, salt } = await createShareString(await makeWizard(current, senderKeys), recipientKeys.publicKey);
+        assert.ok(!shareString.includes('='));
+        lengthsSeen.add(shareString.slice(6).length % 4);
+        assert.deepEqual(await openShareString(await makeWizard(v11, recipientKeys), shareString), { key, salt }, form);
+    }
+    assert.ok([...lengthsSeen].some(length => length !== 0), 'at least one share string that v1.1 would have padded');
 });

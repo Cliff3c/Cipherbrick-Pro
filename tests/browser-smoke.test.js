@@ -188,9 +188,32 @@ test('HKPM activates with a simulated security key, then encrypts and decrypts',
     for (const [what, text] of Object.entries(pasted)) {
         assert.equal(await press('decrypt', `document.getElementById('inputText').value = ${JSON.stringify(text)}`), MESSAGE, what);
     }
+    // The first step of v1.1's CBHK1 reader, word for word, on the unpadded payload.
+    assert.equal(await page.evaluate(`JSON.parse(atob(${JSON.stringify(payload)}.slice(6))).version`), 'CBHK1', 'v1.1 can unpack the envelope in this browser');
 
     await chooseMode('standard');
     assertNoPageErrors('in HKPM mode');
+});
+
+// v1.1 decodes with the browser's own atob(), so whether an installed v1.1 copy can read
+// v1.2's unpadded output depends on the browser. This runs the frozen v1.1 decoder in Chrome.
+test('the v1.1 decoder, running in this browser, reads v1.2 output', { skip }, async () => {
+    assert.deepEqual(await page.evaluate(`[atob('QQ'), atob('QUI'), atob('QUJD')]`), ['A', 'AB', 'ABC'], 'atob accepts missing padding');
+
+    for (const mode of ['standard', 'simple']) {
+        await chooseMode(mode);
+        // Lengths 1 to 6 give every body length that v1.1 would have padded differently.
+        for (let length = 1; length <= 6; length++) {
+            const message = 'm'.repeat(length);
+            const ciphertext = await run('encrypt', message);
+            // The v1.1 module reads the mode from sessionStorage, which the page has just set.
+            const readByV11 = await page.evaluate(`import('/tests/fixtures/v1.1/crypto.js').then(v11 =>
+                v11.CryptoModule.decrypt(${JSON.stringify(KEY)}, ${JSON.stringify(SALT)}, ${JSON.stringify(ciphertext)}))`);
+            assert.equal(readByV11, message, `${mode}, ${length} characters: ${ciphertext}`);
+        }
+    }
+    await chooseMode('standard');
+    assertNoPageErrors('while running the v1.1 decoder');
 });
 
 // Stops the server and leaves the browser in the state of someone who opened the app
