@@ -386,6 +386,68 @@ test('HKPM activates with a simulated security key, then encrypts and decrypts',
     assertNoPageErrors('in HKPM mode');
 });
 
+// The app remembers the public key each credential gave. If the same credential gives a
+// different one, it must say so and let the user decide; here the record is changed by
+// hand to stand for "last time this key gave something else".
+test('HKPM shows the key fingerprint, and warns before using a key that has changed', { skip }, async () => {
+    await activateHkpm();
+    const fingerprint = await page.evaluate(`document.getElementById('hkMyKeyFingerprintValue').textContent`);
+    assert.match(fingerprint, /^[0-9A-F]{4}( [0-9A-F]{4}){3}$/, 'fingerprint shown under the public key');
+    assert.equal(await hidden('hkMyKeyFingerprint'), false);
+    const stored = JSON.parse(await page.evaluate(`localStorage.getItem('hk.publicKeyHashes')`));
+    const [credentialId, hash] = Object.entries(stored)[0];
+    assert.equal(Object.keys(stored).length, 1);
+    assert.equal(credentialId, await page.evaluate(`localStorage.getItem('hk.credentialId')`));
+    assert.match(hash, /^[0-9a-f]{64}$/);
+    assert.equal(hash.slice(0, 16).toUpperCase().match(/.{4}/g).join(' '), fingerprint, 'the fingerprint is the start of the stored hash');
+
+    const earlier = 'ab'.repeat(32);   // what the key "gave last time"
+    const reopenAndActivate = async () => {
+        await page.send('Page.reload');
+        await page.waitFor(`document.readyState === 'complete' && performance.getEntriesByType('navigation')[0].type === 'reload'`, 'the reload');
+        await appReady();
+        await page.evaluate(`document.getElementById('hkGetMyKeyBtn').click()`);
+    };
+    const dialogOpen = `document.getElementById('hkKeyChangedModal').classList.contains('show') && bootstrap.Modal.getInstance(document.getElementById('hkKeyChangedModal'))?._isTransitioning === false`;
+    const dialogClosed = `!document.getElementById('hkKeyChangedModal').classList.contains('show') && bootstrap.Modal.getInstance(document.getElementById('hkKeyChangedModal'))?._isTransitioning === false`;
+
+    // Cancel: the key is not used and the record is left as it was.
+    await page.evaluate(`localStorage.setItem('hk.publicKeyHashes', ${JSON.stringify(JSON.stringify({ [credentialId]: earlier }))}); 1`);
+    await reopenAndActivate();
+    await page.waitFor(dialogOpen, 'the changed-key warning');
+    const warning = await page.evaluate(`({
+        title: document.getElementById('hkKeyChangedLabel').textContent,
+        body: document.querySelector('#hkKeyChangedModal .modal-body p').textContent,
+        previous: document.getElementById('hkKeyChangedPrevious').textContent,
+        next: document.getElementById('hkKeyChangedNew').textContent })`);
+    assert.equal(warning.title, 'Your public key has changed');
+    assert.match(warning.body, /different public key than the last time it was used on this device/);
+    assert.match(warning.body, /cannot reach the new one/);
+    assert.match(warning.body, /older messages may not decrypt/);
+    assert.deepEqual([warning.previous, warning.next], ['ABAB ABAB ABAB ABAB', fingerprint]);
+    await page.evaluate(`document.querySelector('#hkKeyChangedModal [data-bs-dismiss="modal"]').click()`);
+    await page.waitFor(dialogClosed, 'the warning to close');
+    await page.waitFor(`document.getElementById('hkStatusBar').textContent.includes('Activation cancelled')`, 'the cancelled status');
+    assert.equal(await hidden('hkPublicKeyContainer'), true, 'no public key is shown');
+    assert.deepEqual(JSON.parse(await page.evaluate(`localStorage.getItem('hk.publicKeyHashes')`)), { [credentialId]: earlier }, 'record untouched');
+
+    // Accept: the key is used and becomes the recorded one.
+    await reopenAndActivate();
+    await page.waitFor(dialogOpen, 'the changed-key warning again');
+    await page.evaluate(`document.getElementById('hkKeyChangedAccept').click()`);
+    await page.waitFor(`document.getElementById('hkMyKeyText').dataset.fullKey`, 'the hardware key to activate');
+    assert.equal(await page.evaluate(`document.getElementById('hkMyKeyFingerprintValue').textContent`), fingerprint);
+    assert.deepEqual(JSON.parse(await page.evaluate(`localStorage.getItem('hk.publicKeyHashes')`)), { [credentialId]: hash });
+
+    // And with the record matching again, no question is asked.
+    await reopenAndActivate();
+    await page.waitFor(`document.getElementById('hkMyKeyText').dataset.fullKey`, 'the hardware key to activate');
+    assert.equal(await page.evaluate(`document.getElementById('hkKeyChangedModal').classList.contains('show')`), false);
+
+    await chooseMode('standard');
+    assertNoPageErrors('checking the recorded public key');
+});
+
 // ── QR codes (Phase 3) ───────────────────────────────────────────────────────
 
 // Builds the QR code for `text` at `level` with the bundled library, without drawing it.

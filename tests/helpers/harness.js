@@ -15,8 +15,12 @@ function makeApp(KeyExchangeModule) {
 // Returns a HardwareKeyModule activated through its normal stored-credential path.
 // The "authenticator" is a stub that answers the PRF request with prfOutput (32 bytes),
 // so the module derives its key pair exactly as it would from a real hardware key.
-export async function activateHardwareKey({ HardwareKeyModule, KeyExchangeModule }, prfOutput) {
-    localStorage.setItem('hk.credentialId', bytesToB64(new Uint8Array(16).fill(7)));
+//
+// Each PRF output stands for a different credential (a different key, or a different
+// credential on it), so the stored credential id is taken from the PRF output. Pass
+// credentialId to model one credential that answers differently from last time.
+export async function activateHardwareKey({ HardwareKeyModule, KeyExchangeModule }, prfOutput, { credentialId } = {}) {
+    localStorage.setItem('hk.credentialId', credentialId ?? bytesToB64(Uint8Array.from(prfOutput).slice(0, 16)));
     localStorage.removeItem('hk.prfFailed');
     navigator.credentials.get = async () => ({
         getClientExtensionResults: () => ({ prf: { results: { first: Uint8Array.from(prfOutput).buffer } } }),
@@ -27,6 +31,21 @@ export async function activateHardwareKey({ HardwareKeyModule, KeyExchangeModule
     navigator.credentials.get = undefined;
     if (!ok) throw new Error('harness: hardware key activation failed');
     return hk;
+}
+
+// The same, for tests of what happens when activation does not go through: returns
+// { hk, ok } instead of throwing, and lets the test answer the changed-key question.
+export async function tryActivateHardwareKey({ HardwareKeyModule, KeyExchangeModule }, prfOutput, { credentialId, onChangedKey } = {}) {
+    if (credentialId) localStorage.setItem('hk.credentialId', credentialId);
+    navigator.credentials.get = async () => ({
+        getClientExtensionResults: () => ({ prf: { results: { first: Uint8Array.from(prfOutput).buffer } } }),
+    });
+    const hk = new HardwareKeyModule(makeApp(KeyExchangeModule));
+    const asked = [];
+    if (onChangedKey) hk.confirmChangedKey = async (previous, next) => { asked.push({ previous, next }); return onChangedKey(previous, next); };
+    const ok = await hk.detectAndRegister();
+    navigator.credentials.get = undefined;
+    return { hk, ok, asked };
 }
 
 // Returns a WizardModule holding the given key pair, as if the user had imported it.

@@ -98,6 +98,7 @@
               <span id="hkMyKeyText" class="hk-key-display flex-grow-1 text-muted font-monospace small"></span>
               <button class="btn btn-sm btn-outline-secondary" id="hkCopyMyKeyBtn" title="Copy your public key">📋</button>
             </div>
+            <div id="hkMyKeyFingerprint" class="text-muted small mt-1 d-none"><span data-i18n="wizard_fingerprint_label">Fingerprint:</span> <code id="hkMyKeyFingerprintValue"></code></div>
           </div>
 
           <!-- Recipient's public key input (shown in encrypt mode) -->
@@ -822,6 +823,26 @@
         <div class="modal-footer border-0">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="weak_key_cancel">Cancel</button>
           <button type="button" class="btn btn-warning" id="weakKeyConfirm" data-i18n="weak_key_confirm">Encrypt Anyway</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hardware key gave a different public key than the one recorded for it -->
+  <div class="modal fade" id="hkKeyChangedModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-labelledby="hkKeyChangedLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content" style="background-color:#1e1e1e;color:#c0c0c0;border:none;border-radius:12px;">
+        <div class="modal-header border-0" style="background-color:#3a3a3a">
+          <h5 class="modal-title" id="hkKeyChangedLabel" data-i18n="hk_key_changed_title">Your public key has changed</h5>
+        </div>
+        <div class="modal-body">
+          <p data-i18n="hk_key_changed_body">This hardware key now gives a different public key than the last time it was used on this device. Contacts who have your old public key cannot reach the new one, and older messages may not decrypt.</p>
+          <div class="small"><span data-i18n="hk_key_changed_previous">Previous fingerprint:</span> <code id="hkKeyChangedPrevious"></code></div>
+          <div class="small"><span data-i18n="hk_key_changed_new">New fingerprint:</span> <code id="hkKeyChangedNew"></code></div>
+        </div>
+        <div class="modal-footer border-0">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="hk_key_changed_cancel">Cancel</button>
+          <button type="button" class="btn btn-warning" id="hkKeyChangedAccept" data-i18n="hk_key_changed_accept">Use the new key</button>
         </div>
       </div>
     </div>

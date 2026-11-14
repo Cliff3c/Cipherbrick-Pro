@@ -900,17 +900,9 @@ export class WizardModule {
     }
 
     async #computeFingerprint(input) {
-        let rawBytes;
-        if (input instanceof CryptoKey) {
-            rawBytes = await crypto.subtle.exportKey('raw', input);
-        } else {
-            // Normalize via import→export raw so raw and SPKI base64 produce the same fingerprint
-            const imported = await this.app.keyx.importPublicKeyAuto(input);
-            rawBytes = await crypto.subtle.exportKey('raw', imported);
-        }
-        const hash = await crypto.subtle.digest('SHA-256', rawBytes);
-        const hex = Array.from(new Uint8Array(hash)).slice(0, 8).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
-        return hex.match(/.{4}/g).join(' ');
+        // A pasted key is imported first, so raw and SPKI base64 give the same fingerprint.
+        const key = input instanceof CryptoKey ? input : await this.app.keyx.importPublicKeyAuto(input);
+        return this.app.keyx.constructor.formatFingerprint(await this.app.keyx.publicKeyHash(key));
     }
 
     async #showFingerprint(input, containerId, valueId) {

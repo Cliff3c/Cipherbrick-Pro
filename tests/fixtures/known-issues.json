@@ -372,7 +372,15 @@
       "ja": [],
       "zh-CN": []
     },
-    "awaitingWordingReview": [],
+    "awaitingWordingReview": [
+      "hk_key_changed_title",
+      "hk_key_changed_body",
+      "hk_key_changed_previous",
+      "hk_key_changed_new",
+      "hk_key_changed_accept",
+      "hk_key_changed_cancel",
+      "hk_key_changed_cancelled"
+    ],
     "fallbackOnly": [
       "hk_discovering_platform"
     ]

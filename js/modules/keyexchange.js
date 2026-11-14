@@ -93,6 +93,20 @@ export class KeyExchangeModule {
         return btoa(String.fromCharCode(...new Uint8Array(spki)));
     }
 
+    // SHA-256 of a public key's raw point (65 bytes), as 64 lowercase hex characters.
+    // Hashing the decoded key, not its text, gives the same result for raw and SPKI forms.
+    async publicKeyHash(publicKey) {
+        const raw = await this.crypto.subtle.exportKey("raw", publicKey);
+        const digest = await this.crypto.subtle.digest("SHA-256", raw);
+        return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    // The short fingerprint people compare: the first 8 bytes of publicKeyHash, in
+    // capitals, in groups of four ("3FA9 0C12 77BE 5D40").
+    static formatFingerprint(hashHex) {
+        return hashHex.slice(0, 16).toUpperCase().match(/.{4}/g).join(" ");
+    }
+
     // Reads a pasted public key (SPKI or raw point). Returns the key together with its
     // clean, padded base64, so callers that keep or embed the text never keep what a
     // paste added to it. Public keys are still written with "=" padding, so an iPhone

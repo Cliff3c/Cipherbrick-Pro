@@ -429,6 +429,13 @@ export class I18nModule {
             "generate_passphrase_btn": "Passphrase",
             "generate_failed": "Could not generate a key. Reload the app and try again.",
             "qr_payload_too_long": "This message is too long for a QR code. Use Payload or Copy to send it as text instead.",
+            "hk_key_changed_title": "Your public key has changed",
+            "hk_key_changed_body": "This hardware key now gives a different public key than the last time it was used on this device. Contacts who have your old public key cannot reach the new one, and older messages may not decrypt.",
+            "hk_key_changed_previous": "Previous fingerprint:",
+            "hk_key_changed_new": "New fingerprint:",
+            "hk_key_changed_accept": "Use the new key",
+            "hk_key_changed_cancel": "Cancel",
+            "hk_key_changed_cancelled": "Activation cancelled. The new public key was not used.",
             "help_svg_shared_secret": "Same Shared Secret \u2192 Key + Salt"
         };
     }

@@ -61,7 +61,7 @@ export class HardwareKeyModule {
                 if (attachment === 'platform') {
                     // Clear any stale hardware key state before platform flow.
                     localStorage.removeItem('hk.prfFailed');
-                    localStorage.removeItem('hk.credentialId');
+                    this.#forgetStoredCredential();
                     localStorage.removeItem('hk.attachment');
                     // Try discovery first — the passkey may exist in iCloud Keychain already
                     // (e.g. after iOS evicted localStorage or after a PWA reinstall).
@@ -343,7 +343,7 @@ export class HardwareKeyModule {
                 throw new Error('hk_prf_not_supported');
             }
             // Other errors (InvalidStateError, etc.): credential likely missing — re-register
-            localStorage.removeItem('hk.credentialId');
+            this.#forgetStoredCredential();
             return await this.#registerThenAuthenticate();
         }
     }
@@ -465,7 +465,7 @@ export class HardwareKeyModule {
             }
 
             // Passkey found but PRF not returned
-            localStorage.removeItem('hk.credentialId');
+            this.#forgetStoredCredential();
             localStorage.removeItem('hk.attachment');
             throw new Error('hk_prf_device_not_supported');
 
@@ -531,7 +531,7 @@ export class HardwareKeyModule {
             // attempt (user can switch to hardware key).  For cross-platform, mark prfFailed so
             // we skip the 2-touch cycle on future sessions.
             if (attachment === 'platform') {
-                localStorage.removeItem('hk.credentialId');
+                this.#forgetStoredCredential();
                 localStorage.removeItem('hk.attachment');
                 throw new Error('hk_prf_device_not_supported');
             }
@@ -574,7 +574,7 @@ export class HardwareKeyModule {
 
             // PRF enabled on registration but no output in response — PRF not functional.
             if (attachment === 'platform') {
-                localStorage.removeItem('hk.credentialId');
+                this.#forgetStoredCredential();
                 localStorage.removeItem('hk.attachment');
                 throw new Error('hk_prf_device_not_supported');
             }
@@ -587,7 +587,7 @@ export class HardwareKeyModule {
             if (err.message === 'hk_prf_device_not_supported') throw err;
             // OperationError: PRF computation failed.
             if (attachment === 'platform') {
-                localStorage.removeItem('hk.credentialId');
+                this.#forgetStoredCredential();
                 localStorage.removeItem('hk.attachment');
                 throw new Error('hk_prf_device_not_supported');
             }
@@ -596,14 +596,99 @@ export class HardwareKeyModule {
         }
     }
 
-    // Common post-setup: marks initialized, caches public key in sessionStorage, updates UI.
+    // ── Public-key record ─────────────────────────────────────────────────────
+    //
+    // The same credential should always give the same key pair. It does not always: a
+    // security key answers with a different secret depending on whether it verified the
+    // user, and browsers have had bugs here. So the hash of the public key is remembered
+    // for each credential (in this browser only), and a different one next time is shown
+    // to the user instead of being used silently.
+    //
+    // localStorage 'hk.publicKeyHashes' = { "<credential id, base64>": "<SHA-256 hex>" }
+
+    #storedKeyHashes() {
+        try {
+            const parsed = JSON.parse(localStorage.getItem('hk.publicKeyHashes') || '{}');
+            return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+        } catch {
+            return {};
+        }
+    }
+
+    #rememberKeyHash(credentialId, hash) {
+        const hashes = this.#storedKeyHashes();
+        hashes[credentialId] = hash;
+        localStorage.setItem('hk.publicKeyHashes', JSON.stringify(hashes));
+    }
+
+    // Forgets the stored credential id, and with it the key hash recorded for that credential.
+    #forgetStoredCredential() {
+        const credentialId = localStorage.getItem('hk.credentialId');
+        if (credentialId) {
+            const hashes = this.#storedKeyHashes();
+            delete hashes[credentialId];
+            if (Object.keys(hashes).length) localStorage.setItem('hk.publicKeyHashes', JSON.stringify(hashes));
+            else localStorage.removeItem('hk.publicKeyHashes');
+        }
+        localStorage.removeItem('hk.credentialId');
+    }
+
+    // Asks the user what to do when a credential gives a different public key than the
+    // one recorded for it. Resolves true to use the new key, false to cancel. Shows both
+    // fingerprints. Without the dialog (or Bootstrap) it answers false: never accept unseen.
+    confirmChangedKey(previousFingerprint, newFingerprint) {
+        const modalEl = document.getElementById('hkKeyChangedModal');
+        const acceptBtn = document.getElementById('hkKeyChangedAccept');
+        if (!modalEl || !acceptBtn || typeof bootstrap === 'undefined') return Promise.resolve(false);
+
+        const previousEl = document.getElementById('hkKeyChangedPrevious');
+        const newEl = document.getElementById('hkKeyChangedNew');
+        if (previousEl) previousEl.textContent = previousFingerprint;
+        if (newEl) newEl.textContent = newFingerprint;
+
+        return new Promise(resolve => {
+            const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+            let accepted = false;
+            const onAccept = () => { accepted = true; modal.hide(); };
+            const onHidden = () => {
+                acceptBtn.removeEventListener('click', onAccept);
+                modalEl.removeEventListener('hidden.bs.modal', onHidden);
+                resolve(accepted);
+            };
+            acceptBtn.addEventListener('click', onAccept);
+            modalEl.addEventListener('hidden.bs.modal', onHidden);
+            modal.show();
+        });
+    }
+
+    // Common post-setup: checks the public key against the one recorded for this
+    // credential, then marks initialized, caches the public key in sessionStorage, updates UI.
     async #finalizeSetup() {
+        const hash = await this.keyx.publicKeyHash(this.#publicKey);
+        const fingerprint = this.keyx.constructor.formatFingerprint(hash);
+        const credentialId = localStorage.getItem('hk.credentialId');
+        const recorded = credentialId ? this.#storedKeyHashes()[credentialId] : undefined;
+
+        if (recorded && recorded !== hash) {
+            const accepted = await this.confirmChangedKey(this.keyx.constructor.formatFingerprint(recorded), fingerprint);
+            if (!accepted) {
+                // Nothing is used and nothing is overwritten: the record still holds the previous key.
+                this.#privateKey = null;
+                this.#publicKey = null;
+                this.#initialized = false;
+                this.#updatePublicKeyDisplay(null);
+                this.#setStatus('error', this.i18n.hk_key_changed_cancelled || 'Activation cancelled. The new public key was not used.');
+                return false;
+            }
+        }
+        if (credentialId) this.#rememberKeyHash(credentialId, hash);
+
         this.#initialized = true;
         this.#prfSupported = true;
         localStorage.removeItem('hk.prfFailed'); // PRF working — clear any previous failure flag
         const pubKeyB64 = await this.getPublicKey();
         sessionStorage.setItem('hk.myPublicKey', pubKeyB64);
-        await this.#updatePublicKeyDisplay(pubKeyB64);
+        await this.#updatePublicKeyDisplay(pubKeyB64, fingerprint);
         this.#setStatus('active-prf', this.i18n.hk_detected_prf || '🔐 Hardware key active — stable keys enabled');
         return true;
     }
@@ -689,10 +774,15 @@ export class HardwareKeyModule {
         }
     }
 
-    async #updatePublicKeyDisplay(pubKeyB64) {
+    async #updatePublicKeyDisplay(pubKeyB64, fingerprint = '') {
         const keyText = document.getElementById('hkMyKeyText');
         const keyContainer = document.getElementById('hkPublicKeyContainer');
         const getKeyContainer = document.getElementById('hkGetKeyContainer');
+        const fingerprintRow = document.getElementById('hkMyKeyFingerprint');
+        const fingerprintValue = document.getElementById('hkMyKeyFingerprintValue');
+
+        if (fingerprintValue) fingerprintValue.textContent = fingerprint;
+        if (fingerprintRow) fingerprintRow.classList.toggle('d-none', !fingerprint);
 
         if (!pubKeyB64) {
             if (keyContainer) keyContainer.style.display = 'none';
