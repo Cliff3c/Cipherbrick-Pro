@@ -331,6 +331,17 @@ test('Simple mode encrypts and decrypts through the page', { skip }, async () =>
     assertNoPageErrors('in Simple mode');
 });
 
+// Adds a simulated USB security key that supports PRF. Chrome answers WebAuthn requests
+// from it instead of asking for a real one.
+let securityKeyId;
+async function plugInSecurityKey() {
+    ({ authenticatorId: securityKeyId } = await page.send('WebAuthn.addVirtualAuthenticator', { options: {
+        protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'usb',
+        hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasPrf: true,
+        automaticPresenceSimulation: true,   // "touches" the key whenever the page asks
+    } }));
+}
+
 // Switches to HKPM and activates the simulated security key. Returns the public key.
 // The first activation asks which kind of authenticator to use; later ones find the
 // stored credential and do not ask.
@@ -349,11 +360,7 @@ async function activateHkpm() {
 // The message is encrypted to the key's own public key so one simulated key is enough.
 test('HKPM activates with a simulated security key, then encrypts and decrypts', { skip }, async () => {
     await page.send('WebAuthn.enable');
-    await page.send('WebAuthn.addVirtualAuthenticator', { options: {
-        protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'usb',
-        hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasPrf: true,
-        automaticPresenceSimulation: true,   // "touches" the key whenever the page asks
-    } });
+    await plugInSecurityKey();
     const publicKey = await activateHkpm();
 
     const press = async (action, fill) => {
@@ -446,6 +453,46 @@ test('HKPM shows the key fingerprint, and warns before using a key that has chan
 
     await chooseMode('standard');
     assertNoPageErrors('checking the recorded public key');
+});
+
+// "This Device": a passkey held by the device itself. A second simulated authenticator
+// stands in for it (transport "internal"). The first activation looks for an existing
+// passkey, finds none, and registers one; the next finds it again and gives the same key.
+test('HKPM works with a passkey on this device, and finds it again', { skip }, async () => {
+    // The lookup for an existing passkey goes to every authenticator present, and the
+    // simulated security key answers at once (with its own credential, or with "none here",
+    // which ends the request). So it is unplugged for this test and plugged back in after.
+    await page.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId: securityKeyId });
+    const { authenticatorId } = await page.send('WebAuthn.addVirtualAuthenticator', { options: {
+        protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'internal',
+        hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasPrf: true,
+        automaticPresenceSimulation: true,
+    } });
+    const activateOnThisDevice = async () => {
+        // Forget what this browser knows, as on a new device, so the app asks which authenticator to use.
+        await page.evaluate(`['hk.credentialId', 'hk.attachment', 'hk.prfFailed', 'hk.publicKeyHashes'].forEach(key => localStorage.removeItem(key)); 1`);
+        await chooseMode('standard');
+        await chooseMode('hkpm');
+        await page.evaluate(`delete document.getElementById('hkMyKeyText').dataset.fullKey; document.getElementById('hkGetMyKeyBtn').click()`);
+        await page.waitFor(`document.getElementById('hkAuthChoiceModal').classList.contains('show') && bootstrap.Modal.getInstance(document.getElementById('hkAuthChoiceModal'))?._isTransitioning === false`, 'the authenticator choice');
+        await page.evaluate(`document.getElementById('hkChoiceDevice').click()`);
+        return page.waitFor(`document.getElementById('hkMyKeyText').dataset.fullKey`, 'the passkey to activate');
+    };
+
+    const first = await activateOnThisDevice();
+    assert.equal(await page.evaluate(`localStorage.getItem('hk.attachment')`), 'platform');
+    const { credentials } = await page.send('WebAuthn.getCredentials', { authenticatorId });
+    assert.equal(credentials.length, 1, 'one passkey was registered on the device authenticator');
+
+    const second = await activateOnThisDevice();
+    assert.equal(second, first, 'the existing passkey was found and gives the same public key');
+    assert.equal((await page.send('WebAuthn.getCredentials', { authenticatorId })).credentials.length, 1, 'no second passkey was created');
+
+    await page.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId });
+    await plugInSecurityKey();
+    await page.evaluate(`['hk.credentialId', 'hk.attachment', 'hk.prfFailed', 'hk.publicKeyHashes'].forEach(key => localStorage.removeItem(key)); 1`);
+    await chooseMode('standard');
+    assertNoPageErrors('using a passkey on this device');
 });
 
 // ── QR codes (Phase 3) ───────────────────────────────────────────────────────
