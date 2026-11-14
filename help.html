@@ -741,6 +741,7 @@
           <div class="help-note" data-i18n="help_note_hkpm_fingerprint">A short fingerprint is shown under your public key. The app remembers which key your hardware key gave in this browser and warns you if it ever gives a different one. That check is per browser: it cannot compare two devices. To confirm that two devices have the same key, compare the fingerprint shown on each.</div>
           <div class="help-note" data-i18n="help_note_hkpm_forward_secrecy">HKPM has no forward secrecy. Two contacts always use the same key between them, so if either person's hardware key or passkey is later compromised, every saved message between them can be read. Delete messages you no longer need.</div>
           <div class="help-warn" data-i18n="help_warn_hkpm_safari_key">Known browser limitation: in Safari, a USB or NFC security key can give a different public key than the same key gives in other browsers, until Apple ships its fix for WebKit bug 311099. Passkeys kept on the device itself (Face ID or Touch ID) are not affected.</div>
+          <div class="help-warn" data-i18n="help_warn_hkpm_reflection_replay">HKPM cannot prove who sent a message, or when it was written. Someone who intercepts a message you sent can send it back to you, and the app will show it as coming from the person you wrote to. An old message can also be sent to you again, and it decrypts as if it were new. A planned format change (CBHK2, described in ROADMAP.md in the project's repository) addresses the first of these.</div>
         </div>
 
         <!-- 4. Key Exchange -->

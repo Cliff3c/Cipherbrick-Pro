@@ -8,6 +8,7 @@ Changes that are planned but deliberately kept out of v1.2, which changes no mes
 
 - **Key derivation.** Derive the AES key as ECDH → HKDF-SHA256, with an `info` string containing the format label, the sender's public key and the recipient's public key, in that order. This removes the direct use of the raw ECDH result as a key, and stops a message being reflected back to its sender as if it came from the recipient.
 - **Compact envelope.** Today a `CBHK1` message is base64 inside JSON inside base64, so a 500-character English message is 1,204 bytes as an HKPM payload against 728 in Standard mode. A 500-character Japanese message (2,985 bytes) does not fit in a QR code at all. The new format should carry the public key and ciphertext without the double encoding.
+- **Replay.** The HKDF change above stops reflection, not replay: an old message can still be sent again and will decrypt. Consider a creation time or a message counter inside the encrypted part, so the app can at least show when a message was written.
 - **Roll-out in two steps.** Ship read support first; switch writing in the release after, so that copies still on the older release can read what newer copies send.
 
 ### HKPM: require user verification

@@ -536,5 +536,6 @@
   "clipboard_security": "Clipboard Security",
   "clipboard_clear_refused": "The clipboard could not be cleared automatically. It will be cleared the next time you tap or type in the app.",
   "update_ready": "A new version of CipherBrick Pro is ready. Reloading clears the current screen.",
-  "update_reload": "Reload"
+  "update_reload": "Reload",
+  "help_warn_hkpm_reflection_replay": "HKPM cannot prove who sent a message, or when it was written. Someone who intercepts a message you sent can send it back to you, and the app will show it as coming from the person you wrote to. An old message can also be sent to you again, and it decrypts as if it were new. A planned format change (CBHK2, described in ROADMAP.md in the project's repository) addresses the first of these."
 }

@@ -144,3 +144,22 @@ test('Key Exchange: tampered, misaddressed and malformed share strings are rejec
     await assert.rejects(openShareString(recipient, 'CBKS1:' + btoa(JSON.stringify({ version: 'CBKS1' }))));
     await assert.rejects(openShareString(recipient, ''));
 });
+
+// Documented limitation (SECURITY.md, Help): CBHK1 cannot prove who sent a message, or
+// when. This test pins the behaviour the documentation describes. CBHK2 (ROADMAP.md) is
+// meant to make the reflection case fail; when it does, this test changes with it.
+test('HKPM known limit: a reflected message decrypts and names the wrong sender; a replayed one decrypts again', async () => {
+    const alicePrf = new Uint8Array(32).fill(1), bobPrf = new Uint8Array(32).fill(2);
+    const alice = await activateHardwareKey(modules, alicePrf);
+    const bobPublic = await (await activateHardwareKey(modules, bobPrf)).getPublicKey();
+    const sent = await alice.encryptMessage(bobPublic, 'Meet at the bridge at 9.');
+
+    const envelope = JSON.parse(atob(sent.slice(6)));
+    envelope.senderPublicKey = bobPublic;   // swapped by whoever intercepted it
+    const reflected = 'CBHK1:' + btoa(JSON.stringify(envelope));
+    const seenByAlice = await (await activateHardwareKey(modules, alicePrf)).decryptMessage(reflected);
+    assert.deepEqual(seenByAlice, { plaintext: 'Meet at the bridge at 9.', senderPublicKey: bobPublic });
+
+    const bob = await activateHardwareKey(modules, bobPrf);
+    assert.equal((await bob.decryptMessage(sent)).plaintext, (await bob.decryptMessage(sent)).plaintext);
+});

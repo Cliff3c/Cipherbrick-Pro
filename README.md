@@ -75,7 +75,8 @@ HKPM supports both **hardware security keys** (e.g. YubiKey 5 series) and **pass
 - Requires Chrome or Edge (Firefox does not support PRF with hardware keys)
 - **Known browser limitation (Safari with a security key):** in Safari, a USB or NFC security key can give a different public key than the same key gives in other browsers, until Apple ships its fix for [WebKit bug 311099](https://bugs.webkit.org/show_bug.cgi?id=311099). Passkeys kept on the device itself (Face ID or Touch ID) are not affected.
 - **Fingerprint check:** the app shows a short fingerprint of your public key and warns you if the same authenticator ever gives a different key in that browser. The check is per browser; to confirm that two devices have the same key, compare the fingerprint shown on each.
-- **No forward secrecy:** every HKPM message to you is encrypted to the same long-term public key. Anyone who later obtains your authenticator (and its PIN, if it has one) together with messages you kept can read all of them.
+- **No forward secrecy:** two contacts always use the same key between them, so if either person's hardware key or passkey is later compromised, every saved message between them can be read.
+- **No proof of sender or date:** a message you sent can be sent back to you looking as if it came from your contact, and an old message can be sent again. See [SECURITY.md](SECURITY.md); the planned `CBHK2` format addresses the first.
 - Compatible with the Android TWA build when using Chrome
 
 ---

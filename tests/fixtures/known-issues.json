@@ -29,7 +29,8 @@
       "validation_message_too_long",
       "clipboard_clear_refused",
       "update_ready",
-      "update_reload"
+      "update_reload",
+      "help_warn_hkpm_reflection_replay"
     ],
     "fallbackOnly": []
   },
