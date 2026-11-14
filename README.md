@@ -6,6 +6,8 @@ CipherBrick Pro is an open source, privacy-focused encryption tool that runs ent
 
 Try it: [app.cipherbrick.com](https://app.cipherbrick.com) | [cipherbrick.com](https://cipherbrick.com)
 
+> **v1.2 changes no message format.** Copies of v1.1 read everything v1.2 writes, and v1.2 reads everything earlier versions wrote. See [CHANGELOG.md](CHANGELOG.md) for what is new.
+>
 > **Compatibility note (November 2026):** messages encrypted in Standard and Simple mode now use a stronger key derivation setting and begin with `CB2:`. The current version reads both old and new messages. Copies of the app from before this change cannot read `CB2:` messages, so if you self-host or run an old cached copy, update it. Hardware key (HKPM) messages and Key Exchange share strings are unchanged. Details are under [Security Model](#security-model).
 
 ![CipherBrick Pro main interface](img/help/app-main.png)
