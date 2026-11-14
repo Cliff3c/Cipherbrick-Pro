@@ -14,6 +14,8 @@ Try it: [app.cipherbrick.com](https://app.cipherbrick.com) | [cipherbrick.com](h
 
 CipherBrick Pro does not implement its own encryption. All cryptographic operations use browser-native primitives via the **Web Crypto API**, the same APIs used by browsers themselves, built and maintained by browser vendors, and independently audited.
 
+There is one exception, and it is small. In Hardware Key mode the private key is a number derived from the authenticator, and Web Crypto has no function that turns such a number into its matching public key. The app therefore computes that one value itself, in [`js/modules/p256.js`](js/modules/p256.js): a single multiplication on the P-256 curve, about 70 lines of plain integer arithmetic. It is checked against Web Crypto's own key generation in the test suite. It is not written to run in constant time, so it does not have the side-channel protections of a browser's native code; it runs once per activation, on a value that never leaves the page. Encryption, decryption, key agreement and key derivation all remain Web Crypto calls.
+
 The goal is not to hide encryption from the user, but to make it accessible. Every operation (key generation, encryption, decryption, key exchange) is transparent and explainable. Users see the keys, the output, and the process. The app streamlines the workflow without abstracting away the fundamentals.
 
 Nothing is sent to a server. There are no key databases, no stored credentials, no remote persistence. Sensitive values are held in browser memory for the active session and cleared on idle timeout or tab close. Two features use browser sessionStorage as a short-lived local buffer: the Key Exchange Wizard stores key pair material for up to one hour to support asynchronous exchanges; audio mode preserves form state during the page refresh that protocol switching requires. Both are cleared automatically by the app's session logic and remain entirely on your device. The intentional persistence exception is the Key Exchange Wizard's export function, which allows saving a key pair as a JSON file so two parties can complete an exchange on their own schedules without requiring simultaneous communication.
@@ -71,6 +73,9 @@ HKPM supports both **hardware security keys** (e.g. YubiKey 5 series) and **pass
 
 - Requires a PRF-capable FIDO2 authenticator
 - Requires Chrome or Edge (Firefox does not support PRF with hardware keys)
+- **Known browser limitation (Safari with a security key):** in Safari, a USB or NFC security key can give a different public key than the same key gives in other browsers, until Apple ships its fix for [WebKit bug 311099](https://bugs.webkit.org/show_bug.cgi?id=311099). Passkeys kept on the device itself (Face ID or Touch ID) are not affected.
+- **Fingerprint check:** the app shows a short fingerprint of your public key and warns you if the same authenticator ever gives a different key in that browser. The check is per browser; to confirm that two devices have the same key, compare the fingerprint shown on each.
+- **No forward secrecy:** every HKPM message to you is encrypted to the same long-term public key. Anyone who later obtains your authenticator (and its PIN, if it has one) together with messages you kept can read all of them.
 - Compatible with the Android TWA build when using Chrome
 
 ---

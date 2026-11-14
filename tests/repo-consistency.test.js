@@ -72,7 +72,9 @@ test('strings awaiting wording review are in en.json and the fallback table', ()
     const fallback = I18nModule.getFallbackTranslations();
     for (const key of awaitingReview) {
         assert.ok(english.includes(key), `${key} is not in en.json`);
-        assert.ok(key in fallback, `${key} is not in the i18n.js fallback table`);
+        // Help-page strings have their English in help.html, not in the fallback table.
+        if (key.startsWith('help_')) assert.ok(read('help.html').includes(`data-i18n="${key}"`), `${key} is not used in help.html`);
+        else assert.ok(key in fallback, `${key} is not in the i18n.js fallback table`);
         for (const lang of LANGUAGES.filter(l => l !== 'en')) {
             assert.ok(!(key in readJson(`lang/${lang}.json`)), `${key} is already translated in ${lang}.json: remove it from awaitingWordingReview`);
         }
