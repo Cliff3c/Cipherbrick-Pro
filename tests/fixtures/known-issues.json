@@ -26,7 +26,8 @@
       "validation_salt_required",
       "validation_message_required",
       "validation_ciphertext_required",
-      "validation_message_too_long"
+      "validation_message_too_long",
+      "clipboard_clear_refused"
     ],
     "fallbackOnly": []
   },

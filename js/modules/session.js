@@ -1,4 +1,5 @@
 // /js/modules/session.js
+import { ClipboardModule } from './clipboard.js';
 export class SessionModule {
     static idleTimer = null;
     static sessionCountdown = null;
@@ -23,8 +24,17 @@ export class SessionModule {
             this.expiresAt = null;
             if (onExpire) onExpire();
             else this.clearSensitiveData();
-            navigator.clipboard.writeText("").catch(() => {});
             const s = getI18n();
+            // Only what the app copied, unless the clipboard cannot be read (item 5.8).
+            // If the browser refuses now, a notice offers to retry; "Clipboard cleared." is
+            // announced only for that later clear (the message below already covers this one).
+            let firstResult;
+            ClipboardModule.clearOrReport(s, (result) => {
+                window.clipboardExpiresAt = null;
+                if (result === "cleared" && firstResult === "refused") {
+                    try { window.dispatchEvent(new CustomEvent('cb:clipboard-cleared')); } catch { }
+                }
+            }).then(result => { firstResult = result; });
             UIModule.showMessage(s.session_expired || "Session expired due to inactivity. All sensitive fields have been cleared.", "warning");
         };
         this.idleTimer = setTimeout(() => this.expireNow(), timeoutMs);

@@ -527,5 +527,6 @@
   "wizard_file_loaded": "Schlüsseldatei geladen. Prüfen Sie die Angaben und klicken Sie zur Bestätigung auf „Schlüssel Laden“.",
   "wizard_import_file_desc": "Wählen Sie einen CipherBrick-Schlüsselexport (.json), um die Felder unten automatisch auszufüllen, oder fügen Sie Ihre Schlüssel von Hand ein.",
   "wizard_import_file_label": "Aus Datei laden",
-  "wrong_mode_hint": "Diese Nachricht erfordert den Modus {mode}. Wechseln Sie in den Einstellungen den Modus und versuchen Sie es erneut."
+  "wrong_mode_hint": "Diese Nachricht erfordert den Modus {mode}. Wechseln Sie in den Einstellungen den Modus und versuchen Sie es erneut.",
+  "clipboard_security": "Zwischenablage-Sicherheit"
 }

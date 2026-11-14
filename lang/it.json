@@ -527,5 +527,6 @@
   "hk_touch_again": "✅ Registrata! Tocca la chiave ancora una volta per attivarla…",
   "hk_user_cancelled": "L'operazione con la chiave hardware è stata annullata.",
   "hk_your_public_key": "La tua chiave pubblica",
-  "hk_discovering_platform": "🔍 Ricerca di una passkey esistente… selezionala se richiesto, oppure annulla per registrarne una nuova."
+  "hk_discovering_platform": "🔍 Ricerca di una passkey esistente… selezionala se richiesto, oppure annulla per registrarne una nuova.",
+  "clipboard_security": "Sicurezza degli Appunti"
 }

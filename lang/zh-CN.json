@@ -527,5 +527,6 @@
   "hk_touch_again": "✅ 注册成功！请再触摸一次密钥以完成激活…",
   "hk_user_cancelled": "硬件密钥操作已取消。",
   "hk_your_public_key": "您的公钥",
-  "hk_discovering_platform": "🔍 正在查找已有的通行密钥… 如有提示请选择它，或取消以注册新的通行密钥。"
+  "hk_discovering_platform": "🔍 正在查找已有的通行密钥… 如有提示请选择它，或取消以注册新的通行密钥。",
+  "clipboard_security": "剪贴板安全"
 }

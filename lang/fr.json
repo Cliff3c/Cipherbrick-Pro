@@ -527,5 +527,6 @@
   "hk_user_cancelled": "L'opération avec la clé matérielle a été annulée.",
   "hk_your_public_key": "Votre clé publique",
   "hk_discovering_platform": "🔍 Recherche d'une clé d'accès existante… sélectionnez-la si on vous le demande, ou annulez pour en enregistrer une nouvelle.",
-  "settings_keyexchange_toggle": "Activer les outils d'échange de clés"
+  "settings_keyexchange_toggle": "Activer les outils d'échange de clés",
+  "clipboard_security": "Sécurité du Presse-papiers"
 }

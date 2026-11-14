@@ -508,6 +508,105 @@ test('HKPM works with a passkey on this device, and finds it again', { skip }, a
     assertNoPageErrors('using a passkey on this device');
 });
 
+// ── Clipboard on idle (item 5.8) ─────────────────────────────────────────────
+
+// Replaces the page's clipboard and permission APIs with stand-ins the test controls.
+// readable: whether "clipboard-read" is already granted (no prompt); holds: what the
+// clipboard holds; refuse: whether writing fails, as when the page has no focus.
+async function fakeClipboard({ readable, holds = '', refuse = false }) {
+    await page.evaluate(`(() => {
+        window.__clip = { holds: ${JSON.stringify(holds)}, refuse: ${refuse}, writes: [], reads: 0, queries: 0 };
+        navigator.permissions.query = async ({ name }) => {
+            window.__clip.queries++;
+            if (${readable === 'unknown'}) throw new TypeError('unknown permission ' + name);
+            return { state: ${readable === true} ? 'granted' : 'prompt' };
+        };
+        navigator.clipboard.readText = async () => { window.__clip.reads++; return window.__clip.holds; };
+        navigator.clipboard.writeText = async text => {
+            if (window.__clip.refuse) throw new DOMException('Document is not focused.', 'NotAllowedError');
+            window.__clip.writes.push(text); window.__clip.holds = text;
+        };
+    })()`);
+}
+const clip = () => page.evaluate(`({ ...window.__clip })`);
+const idleNow = () => page.evaluate(`import('/js/modules/session.js').then(({ SessionModule }) => { SessionModule.expireNow(); })`);
+
+test('on idle, the clipboard is cleared only if it may hold what the app copied, and never with a prompt', { skip }, async () => {
+    await chooseMode('standard');
+    await switchTo('encrypt');
+    await click('generateKeyBtn');
+    const key = (await keyAndSalt()).key;
+
+    // The app copies the key, then the user copies something from another app.
+    await fakeClipboard({ readable: true });
+    await click('copyKeyBtn');
+    await page.waitFor(`window.__clip.writes.length === 1`, 'the copy');
+    await page.evaluate(`window.__clip.holds = 'a phone number from another app'; window.__clip.writes = []; 1`);
+    await idleNow();
+    await page.waitFor(`window.__clip.queries > 0`, 'the permission check');
+    let state = await clip();
+    assert.deepEqual(state.writes, [], 'readable and not ours: left alone');
+    assert.equal(state.holds, 'a phone number from another app');
+
+    // Still the app's copy: cleared.
+    await click('generateKeyBtn');
+    await click('copyKeyBtn');
+    await page.waitFor(`window.__clip.writes.length === 1`, 'the copy');
+    await idleNow();
+    await page.waitFor(`window.__clip.writes.length === 2`, 'the clear');
+    state = await clip();
+    assert.deepEqual(state.writes.slice(1), [''], 'readable and ours: cleared');
+
+    // Cannot be read without a prompt (permission not granted, or not supported): cleared anyway, and never read.
+    for (const readable of [false, 'unknown']) {
+        await fakeClipboard({ readable, holds: 'anything' });
+        await idleNow();
+        await page.waitFor(`window.__clip.writes.length === 1`, 'the clear');
+        state = await clip();
+        assert.deepEqual(state.writes, [''], `readable: ${readable}`);
+        assert.equal(state.reads, 0, 'never read without permission, so no prompt');
+    }
+    assertNoPageErrors('clearing the clipboard on idle');
+    assert.ok(key);
+});
+
+test('a refused clear is reported, and retried on the next tap', { skip }, async () => {
+    await fakeClipboard({ readable: false, holds: 'the key', refuse: true });
+    await idleNow();
+    await page.waitFor(`!document.getElementById('clipboardNotice').classList.contains('d-none')`, 'the notice');
+    assert.match(await page.evaluate(`document.getElementById('clipboardNoticeText').textContent`), /could not be cleared automatically/);
+    assert.match(await page.evaluate(`document.getElementById('messageBox').textContent`), /Session expired/);
+
+    // Tapping while writes are still refused keeps the notice.
+    await page.evaluate(`document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); 1`);
+    assert.equal(await page.evaluate(`document.getElementById('clipboardNotice').classList.contains('d-none')`), false);
+
+    // The next tap that is allowed to write clears it.
+    await page.evaluate(`window.__clip.refuse = false; document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); 1`);
+    await page.waitFor(`document.getElementById('clipboardNotice').classList.contains('d-none')`, 'the notice to go');
+    assert.deepEqual((await clip()).writes, ['']);
+    assert.equal(await page.evaluate(`document.getElementById('messageBox').textContent`), 'Clipboard cleared.');
+
+    // The countdown after a Copy: it does not end while a refused clear is pending, and the
+    // notice's close button ends it without clearing.
+    await page.evaluate(`sessionStorage.setItem('skipClipboardModal', 'true'); 1`);
+    await fakeClipboard({ readable: false, refuse: false });
+    await click('generateKeyBtn');
+    await click('copyKeyBtn');
+    await page.waitFor(`window.__clip.writes.length === 1`, 'the copy');
+    await page.evaluate(`window.__clip.refuse = true; window.clipboardExpiresAt = Date.now(); 1`);
+    await page.waitFor(`!document.getElementById('clipboardNotice').classList.contains('d-none')`, 'the notice');
+    assert.notEqual(await page.evaluate(`window.clipboardExpiresAt`), null, 'countdown still running while the clear is pending');
+    await click('clipboardNoticeDismiss');
+    await page.waitFor(`document.getElementById('clipboardNotice').classList.contains('d-none')`, 'the notice to go');
+    assert.equal(await page.evaluate(`window.clipboardExpiresAt`), null, 'dismissing ends the countdown');
+    assert.deepEqual((await clip()).writes.slice(1), [], 'and nothing was written');
+
+    await page.evaluate(`sessionStorage.removeItem('skipClipboardModal'); 1`);
+    await click('clearButton');
+    assertNoPageErrors('reporting a refused clear');
+});
+
 // ── Mode (item 5.1) ──────────────────────────────────────────────────────────
 
 const shownMode = () => page.evaluate(`({

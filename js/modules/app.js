@@ -355,6 +355,9 @@ export class CipherBrickApp {
             this.qrModal.closeQRModal();
         });
 
+        document.getElementById('clipboardNoticeRetry')?.addEventListener('click', () => ClipboardModule.retryPendingClear());
+        document.getElementById('clipboardNoticeDismiss')?.addEventListener('click', () => ClipboardModule.dismissPendingClear());
+
         window.addEventListener('cb:clipboard-cleared', () => {
             UIModule.showMessage(this.i18nStrings.clipboard_wiped || "Clipboard cleared.", "info");
         });

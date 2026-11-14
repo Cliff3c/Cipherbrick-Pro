@@ -527,5 +527,6 @@
   "hk_touch_again": "✅ ¡Registrada! Toca tu clave una vez más para activarla…",
   "hk_user_cancelled": "Se canceló la operación con la clave de hardware.",
   "hk_your_public_key": "Tu clave pública",
-  "hk_discovering_platform": "🔍 Buscando una passkey existente… selecciónala si se te pide, o cancela para registrar una nueva."
+  "hk_discovering_platform": "🔍 Buscando una passkey existente… selecciónala si se te pide, o cancela para registrar una nueva.",
+  "clipboard_security": "Seguridad del Portapapeles"
 }

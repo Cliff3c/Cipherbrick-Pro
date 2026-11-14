@@ -527,5 +527,6 @@
   "hk_touch_again": "✅ Registrada! Toque na sua chave mais uma vez para ativá-la…",
   "hk_user_cancelled": "A operação com a chave de hardware foi cancelada.",
   "hk_your_public_key": "Sua chave pública",
-  "hk_discovering_platform": "🔍 Procurando uma passkey existente… selecione-a se for solicitado, ou cancele para registrar uma nova."
+  "hk_discovering_platform": "🔍 Procurando uma passkey existente… selecione-a se for solicitado, ou cancele para registrar uma nova.",
+  "clipboard_security": "Segurança da Área de Transferência"
 }
