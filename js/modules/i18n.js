@@ -412,6 +412,8 @@ export class I18nModule {
             "validation_message_too_long": "Message exceeds the 500-character limit.",
             "clipboard_security": "Clipboard Security",
             "clipboard_clear_refused": "The clipboard could not be cleared automatically. It will be cleared the next time you tap or type in the app.",
+            "update_ready": "A new version of CipherBrick Pro is ready. Reloading clears the current screen.",
+            "update_reload": "Reload",
             "help_svg_shared_secret": "Same Shared Secret \u2192 Key + Salt"
         };
     }

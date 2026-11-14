@@ -1015,6 +1015,38 @@ test('the v1.1 decoder, running in this browser, reads v1.2 output', { skip }, a
     assertNoPageErrors('while running the v1.1 decoder');
 });
 
+// ── New version notice (item 5.9) ────────────────────────────────────────────
+
+test('a new version is announced with a Reload button, and nothing reloads by itself', { skip }, async () => {
+    await page.goto(`${server.origin}/`);
+    await appReady();
+    await page.waitFor(`navigator.serviceWorker.controller !== null`, 'the service worker');
+    assert.equal(await hidden('updateNotice'), true, 'no notice while nothing new is published');
+
+    // Something is typed, then a new version is published (a changed service worker).
+    await page.evaluate(`window.__sameDocument = true; document.getElementById('inputText').value = 'half-written message'; 1`);
+    const { readFileSync } = await import('node:fs');
+    const original = readFileSync(new URL('../service-worker.js', import.meta.url), 'utf8');
+    server.override('/service-worker.js', original.replace(/const VERSION = '[^']+'/, "const VERSION = 'smoke-test-update'"));
+    await page.evaluate(`navigator.serviceWorker.getRegistration().then(registration => registration.update()).then(() => true)`);
+
+    await page.waitFor(`!document.getElementById('updateNotice').classList.contains('d-none')`, 'the update notice');
+    assert.equal(await page.evaluate(`document.querySelector('#updateNotice [data-i18n="update_ready"]').textContent`),
+        'A new version of CipherBrick Pro is ready. Reloading clears the current screen.');
+    assert.equal(await page.evaluate(`document.getElementById('updateNoticeReload').textContent`), 'Reload');
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    assert.deepEqual(await page.evaluate(`[window.__sameDocument === true, document.getElementById('inputText').value]`),
+        [true, 'half-written message'], 'the page did not reload by itself');
+
+    await click('updateNoticeReload');
+    await page.waitFor(`document.readyState === 'complete' && window.__sameDocument !== true && performance.getEntriesByType('navigation')[0].type === 'reload'`, 'the reload');
+    await appReady();
+    assert.equal(await hidden('updateNotice'), true, 'no notice after reloading into the new version');
+
+    server.override('/service-worker.js', null);
+    assertNoPageErrors('announcing a new version');
+});
+
 // Becomes a first-time visitor who opens the app once and then loses their connection:
 // all site data is wiped (service worker, caches, settings), the app is loaded exactly
 // once, and the server is stopped. Only what the service worker precached is left.
@@ -1026,6 +1058,7 @@ async function visitOnceThenGoOffline() {
     assert.equal(await page.evaluate(`performance.getEntriesByType('navigation')[0].type`), 'navigate', 'a single, fresh visit');
     // The worker takes control only after it has finished precaching APP_SHELL.
     await page.waitFor(`navigator.serviceWorker.controller !== null`, 'the service worker to take control');
+    assert.equal(await hidden('updateNotice'), true, 'the first install is not announced as an update');
     assert.deepEqual(await page.evaluate(`caches.keys().then(names => names.filter(name => name.includes('runtime')))`), [], 'nothing was cached beyond the precache');
     await server.stop();
 }

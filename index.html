@@ -299,6 +299,11 @@
 
     <!-- Message Box -->
     <div class="alert d-none mt-2" id="messageBox" role="status" aria-live="polite"></div>
+    <!-- Shown when a new version of the app is ready (app.js showUpdateNotice) -->
+    <div class="alert alert-info d-none mt-2 align-items-center gap-2" id="updateNotice" role="status">
+      <span class="flex-grow-1 small" data-i18n="update_ready">A new version of CipherBrick Pro is ready. Reloading clears the current screen.</span>
+      <button type="button" class="btn btn-sm btn-primary" id="updateNoticeReload" data-i18n="update_reload">Reload</button>
+    </div>
     <!-- Shown when the clipboard could not be cleared automatically (clipboard.js) -->
     <div class="alert alert-warning d-none mt-2 align-items-center gap-2" id="clipboardNotice" role="alert">
       <span id="clipboardNoticeText" class="flex-grow-1 small"></span>

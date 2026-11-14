@@ -580,6 +580,7 @@ a:focus-visible {
 }
 
 /* The clipboard notice is a flex row when it is shown (Bootstrap's d-none hides it). */
-#clipboardNotice:not(.d-none) {
+#clipboardNotice:not(.d-none),
+#updateNotice:not(.d-none) {
     display: flex;
 }

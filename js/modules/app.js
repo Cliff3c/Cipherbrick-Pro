@@ -141,8 +141,30 @@ export class CipherBrickApp {
 
     setupServiceWorker() {
         if ('serviceWorker' in navigator) {
+            // A page that was already controlled when it loaded is running the previous
+            // version if the controller changes. On a first visit there is no controller
+            // yet, and the first install must not be announced as an update.
+            const hadController = Boolean(navigator.serviceWorker.controller);
+            navigator.serviceWorker.addEventListener('controllerchange', () => {
+                if (hadController) this.showUpdateNotice();
+            });
+
             navigator.serviceWorker.register('service-worker.js')
+                .then(registration => {
+                    // A new version that has installed but not taken over yet is also ready.
+                    // (service-worker.js normally takes over at once, so this is brief.)
+                    const announceIfWaiting = () => {
+                        if (registration.waiting && navigator.serviceWorker.controller) this.showUpdateNotice();
+                    };
+                    announceIfWaiting();
+                    registration.addEventListener('updatefound', () => {
+                        registration.installing?.addEventListener('statechange', announceIfWaiting);
+                    });
+                })
                 .catch(err => console.error('Service Worker registration failed:', err));
+
+            // The app never reloads by itself: that would throw away what is on screen.
+            document.getElementById('updateNoticeReload')?.addEventListener('click', () => location.reload());
         }
         // Request persistent storage so iOS does not evict site data (and localStorage)
         // after a period of inactivity, which would otherwise force HKPM re-registration.
@@ -657,6 +679,11 @@ export class CipherBrickApp {
     showAppVersion() {
         const el = document.getElementById('appVersionText');
         if (el) el.textContent = (this.i18nStrings.settings_version || 'Version {version}').replace('{version}', APP_VERSION);
+    }
+
+    // The bar that says a new version is ready (item 5.9).
+    showUpdateNotice() {
+        document.getElementById('updateNotice')?.classList.remove('d-none');
     }
 
     // Generate and Copy buttons under the key and salt fields.

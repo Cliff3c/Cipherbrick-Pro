@@ -33,9 +33,18 @@ const MIME = {
 
 // Serves `root` the way GitHub Pages does (static files, index.html for "/").
 // stop() also drops open connections, which is how the test goes "offline".
+//
+// override(path, text) serves `text` for that URL path instead of the file (null to stop),
+// so a test can publish a "new version" of a file.
 export async function serveFiles(root) {
+    const overrides = new Map();
     const server = createServer(async (req, res) => {
         const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
+        if (overrides.has(path)) {
+            res.writeHead(200, { 'Content-Type': MIME[extname(path)] || 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+            res.end(overrides.get(path));
+            return;
+        }
         const file = join(root, path.endsWith('/') ? `${path}index.html` : path);
         try {
             if (!file.startsWith(root)) throw new Error('outside root');
@@ -52,6 +61,7 @@ export async function serveFiles(root) {
         // "localhost" and not the IP address: WebAuthn needs a domain name as its RP ID.
         origin: `http://localhost:${server.address().port}`,
         stop: () => stopped ??= new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }),
+        override: (path, text) => { if (text === null) overrides.delete(path); else overrides.set(path, text); },
     };
 }
 
