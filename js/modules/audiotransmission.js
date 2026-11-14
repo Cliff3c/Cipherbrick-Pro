@@ -311,14 +311,6 @@ export class AudioTransmissionModule {
     }
 
     /**
-     * Unlock the listen button
-     */
-    unlockListen() {
-        sessionStorage.removeItem('cb.listenLocked');
-        this.updateListenUI();
-    }
-
-    /**
      * Update the listen button UI state
      * Disables listen button while receiving, enables stop button
      */

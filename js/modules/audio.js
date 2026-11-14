@@ -293,13 +293,6 @@ export class AudioModule {
         this.resetRxSession();
         UIModule.showMessage((this.i18n.audio_received_chars || '✅ Successfully received {count} characters!').replace('{count}', out.length), 'success');
 
-        // Update UI elements
-        const recvEl = document.getElementById('receivedText');
-        if (recvEl) recvEl.value = out;
-
-        const newRecvEl = document.getElementById('receivedAudioPayload');
-        if (newRecvEl) newRecvEl.value = out;
-
         // Call the app's handler
         if (window.app && window.app.audioTx && typeof window.app.audioTx.handleReceivedAudioData === 'function') {
             window.app.audioTx.handleReceivedAudioData(out);
@@ -359,23 +352,6 @@ export class AudioModule {
             }
 
         }
-    }
-
-    async initRecordingContext(streamSampleRate) {
-        // Create recording context that matches the stream sample rate
-        this.recordingContext = await getRecordingContext(streamSampleRate);
-
-        if (this.recordingContext.state === 'suspended') {
-            await this.recordingContext.resume();
-        }
-
-        await new Promise(requestAnimationFrame);
-        this.recordingInstance = this.ggwave.init();
-
-        if (!this.recordingInstance || this.recordingInstance === 0) {
-            throw new Error('GGWave recording instance init failed');
-        }
-
     }
 
     // --- AudioWorklet Registration ---
@@ -769,13 +745,6 @@ export class AudioModule {
         this._lastDecoded = null;
         if (this.rxTimer) { clearTimeout(this.rxTimer); this.rxTimer = null; }
 
-        // Auto-process payload if we have UIModule and received data
-        if (UIModule) {
-            const processed = this.processReceivedPayload(UIModule);
-            if (processed) {
-            }
-        }
-
         await this._closeRecordingContext();
     }
 
@@ -896,101 +865,6 @@ export class AudioModule {
         return QRModule.parseCipherBrickQR(text);
     }
 
-    processReceivedPayload(UIModule) {
-        const receivedTextEl = document.getElementById('receivedText');
-        if (!receivedTextEl || !receivedTextEl.value) return false;
-
-        const payload = receivedTextEl.value.trim();
-
-        // Use the same parsing logic as QR codes
-        const parsed = this.parseAudioPayload(payload);
-        if (!parsed) {
-            return false;
-        }
-
-
-        // Handle stealth mode FIRST — sync mode dropdown and storage to match payload type
-        if (parsed.stealth) {
-            sessionStorage.setItem("stealthMode", "true");
-            localStorage.setItem("cb.simplifiedMode", "true");
-            localStorage.setItem("cb.hardwareKeyMode", "false");
-            const modeSelect = document.getElementById("modeSelect");
-            if (modeSelect) modeSelect.value = "simple";
-        } else {
-            sessionStorage.setItem("stealthMode", "false");
-            localStorage.setItem("cb.simplifiedMode", "false");
-            const modeSelect = document.getElementById("modeSelect");
-            if (modeSelect && modeSelect.value === "simple") modeSelect.value = "standard";
-        }
-
-        // Update stealth UI
-        if (UIModule.updateStealthUI) {
-            UIModule.updateStealthUI();
-        }
-
-        // CRITICAL: Switch mode BEFORE clearing form and populating input
-        if (parsed.mode === 'encrypt') {
-            // We received encrypted data, so we need to switch to decrypt mode
-
-            // Find the decrypt button and click it to properly switch modes
-            const decryptBtn = document.getElementById('decryptBtn');
-            if (decryptBtn) {
-                decryptBtn.click(); // This will call app.setMode('decrypt') and clear form
-            }
-
-            // Now populate the input field AFTER mode switch
-            setTimeout(() => {
-                const inputTextEl = document.getElementById('inputText');
-                if (inputTextEl) {
-                    inputTextEl.value = parsed.payload;
-                }
-            }, 50); // Small delay to ensure mode switch completes first
-
-        } else if (parsed.mode === 'decrypt') {
-            // If we received decrypted data, we might want to stay in encrypt mode or switch as needed
-            const inputTextEl = document.getElementById('inputText');
-            if (inputTextEl) inputTextEl.value = parsed.payload;
-        }
-
-        // Clear the received payload text (no longer needed)
-        receivedTextEl.value = '';
-
-        // Close the audio modal
-        this.closeAudioModal();
-
-        UIModule.showMessage(
-            (this.i18n.audio_payload_applied || 'Audio payload processed and applied! Mode: decrypt, Simple: {stealth}')
-                .replace('{stealth}', parsed.stealth ? (this.i18n.yes || 'Yes') : (this.i18n.no || 'No')),
-            'success'
-        );
-
-        return true;
-    }
-
-    closeAudioModal() {
-        // Close the QR modal which contains the audio tools
-        const qrModalEl = document.getElementById('qrModal');
-        if (qrModalEl) {
-            try {
-                const qrModal = bootstrap.Modal.getInstance(qrModalEl) || new bootstrap.Modal(qrModalEl);
-                qrModal.hide();
-            } catch (error) {
-                console.warn('[Audio] Failed to close QR modal:', error);
-            }
-        }
-
-        // Also collapse the audio accordion section
-        const collapseAudioEl = document.getElementById('collapseAudio');
-        if (collapseAudioEl && collapseAudioEl.classList.contains('show')) {
-            try {
-                const bsCollapse = bootstrap.Collapse.getInstance(collapseAudioEl) || new bootstrap.Collapse(collapseAudioEl, { toggle: false });
-                bsCollapse.hide();
-            } catch (error) {
-                console.warn('[Audio] Failed to collapse audio accordion:', error);
-            }
-        }
-    }
-
     async completeReset() {
 
         // Reset reception state
@@ -1018,12 +892,6 @@ export class AudioModule {
         this.ggwave = null;
         this.playbackInstance = null;
         this.recordingInstance = null;
-
-        // Clear any UI elements
-        const receivedTextArea = document.getElementById('receivedAudioPayload');
-        if (receivedTextArea) {
-            receivedTextArea.value = '';
-        }
 
     }
 }

@@ -101,39 +101,6 @@ export class UIModule {
         }
     }
 
-    static switchToTab(tabName) {
-        const tabInput = document.getElementById("tabInput");
-        const tabOutput = document.getElementById("tabOutput");
-        const inputContainer = document.getElementById("inputTextContainer");
-        const outputContainer = document.getElementById("outputTextContainer");
-
-        if (!tabInput || !tabOutput || !inputContainer || !outputContainer) return;
-
-        if (tabName === "input") {
-            inputContainer.style.display = "block";
-            outputContainer.style.display = "none";
-        } else if (tabName === "output") {
-            inputContainer.style.display = "none";
-            outputContainer.style.display = "block";
-        }
-    }
-
-    static updateQRButtons() {
-        const hasOutput = document.getElementById("outputText").value.trim() !== "";
-
-        const toggleBtn = (btnId, shouldEnable) => {
-            const btn = document.getElementById(btnId);
-            if (!btn) return;
-            btn.disabled = !shouldEnable;
-            btn.classList.toggle("disabled", !shouldEnable);
-        };
-
-        toggleBtn("generateQRButton", hasOutput);
-        toggleBtn("copyQRButton", false); // Always disabled until QR is generated
-        toggleBtn("saveQRButton", false);
-        toggleBtn("openQRTabButton", false);
-    }
-
     static clearForm(suppressMessage = false, keepKeySalt = false, i18nStrings = {}) {
         if (!keepKeySalt) {
             const keyInput = document.getElementById("key");
@@ -148,21 +115,6 @@ export class UIModule {
         document.getElementById("inputText").value = "";
         document.getElementById("outputText").value = "";
         document.getElementById("inputLabel").textContent = "Message to Encrypt:";
-
-        // Clear any generated QR code
-        const qrContainer = document.getElementById("qrOutput");
-        if (qrContainer) qrContainer.innerHTML = "";
-
-        // Disable QR buttons for safety
-        const generateBtn = document.getElementById("generateQRButton");
-        const copyBtn = document.getElementById("copyQRButton");
-        if (generateBtn) generateBtn.disabled = true;
-        if (copyBtn) copyBtn.disabled = true;
-
-        this.updateQRButtons();
-
-        // Always show input tab for clarity
-        this.switchToTab("input");
 
         if (!suppressMessage) {
             this.showMessage(i18nStrings["form_cleared"] || "All form fields have been cleared.", "info");
@@ -256,21 +208,12 @@ export class UIModule {
 
     static resetContextUI() {
         // Hide all scanner/input areas
-        const qrScanner = document.getElementById('qrScanner');
         const payloadInput = document.getElementById('payloadInputArea');
         const audioReceiver = document.getElementById('audioReceiver');
         const qrActions = document.getElementById('qrActions');
 
-        if (qrScanner) qrScanner.style.display = 'none';
         if (payloadInput) payloadInput.style.display = 'none';
         if (audioReceiver) audioReceiver.style.display = 'none';
         if (qrActions) qrActions.style.display = 'none';
-    }
-
-    static updateQRPreview(qrImageSrc) {
-        const qrPreview = document.getElementById('qrPreview');
-        if (qrPreview && qrImageSrc) {
-            qrPreview.innerHTML = `<img src="${qrImageSrc}" width="200" height="200" alt="Generated QR Code" style="border: 2px solid #ccc; border-radius: 8px;">`;
-        }
     }
 }

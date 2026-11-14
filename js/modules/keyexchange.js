@@ -21,18 +21,6 @@ export class KeyExchangeModule {
         return btoa(String.fromCharCode(...new Uint8Array(rawKey)));
     }
 
-    // Import a public key from base64
-    async importPublicKey(base64) {
-        const rawKey = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
-        return await this.crypto.subtle.importKey(
-            "raw",
-            rawKey,
-            { name: "ECDH", namedCurve: "P-256" },
-            true,
-            []
-        );
-    }
-
     // Derive shared secret (raw bytes) from private key and peer public key
     async deriveSharedSecret(privateKey, peerPublicKey) {
         return await this.crypto.subtle.deriveBits(

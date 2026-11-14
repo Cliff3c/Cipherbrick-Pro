@@ -377,7 +377,5 @@
       "hk_discovering_platform"
     ]
   },
-  "brokenImports": [
-    "js/modules/ggwave-init.js -> ../ggwave-wasm.js"
-  ]
+  "brokenImports": []
 }

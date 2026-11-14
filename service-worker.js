@@ -39,7 +39,6 @@ const APP_SHELL = [
   './js/modules/qrmodal.js',
   './js/modules/permissions.js',
   './js/modules/ggwave-api.js',
-  './js/modules/ggwave-init.js',
   './js/modules/ggwave-loader.js',
   // app entry point
   './js/script.js',

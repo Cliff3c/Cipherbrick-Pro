@@ -151,10 +151,6 @@ export class WizardModule {
         });
 
         // Back from export
-        document.getElementById('backToOptions')?.addEventListener('click', () => {
-            this.hideExportSection();
-        });
-
         // Copy generated keys
         document.getElementById('copyGeneratedPrivateKey')?.addEventListener('click', async () => {
             const privKeyEl = document.getElementById('generatedPrivateKey');
@@ -239,13 +235,6 @@ export class WizardModule {
         });
 
         // Copy share string
-        document.getElementById('copyShareString')?.addEventListener('click', async () => {
-            const shareStringEl = document.getElementById('finalShareString');
-            if (shareStringEl?.value) {
-                await this.copyToClipboard(shareStringEl.value, this.i18n.wizard_sharestring_copied || 'Share string copied! Send this to the recipient.');
-            }
-        });
-
         // Decrypt share string
         document.getElementById('decryptShareString')?.addEventListener('click', async () => {
             await this.handleDecryptShareString();

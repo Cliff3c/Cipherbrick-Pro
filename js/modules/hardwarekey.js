@@ -90,16 +90,6 @@ export class HardwareKeyModule {
         return await this.keyx.exportPublicKeySpki(this.#publicKey);
     }
 
-    // Returns the current key pair if already initialized, otherwise activates the hardware key first.
-    // Allows the wizard to reuse an active HKPM session without a second touch.
-    async getOrActivate() {
-        if (this.#initialized && this.#privateKey && this.#publicKey) {
-            return { privateKey: this.#privateKey, publicKey: this.#publicKey };
-        }
-        await this.detectAndRegister();
-        return { privateKey: this.#privateKey, publicKey: this.#publicKey };
-    }
-
     // Encrypts plaintext for a recipient. Returns CBHK1:<base64(JSON)> string, without "=" padding.
     async encryptMessage(recipientPubKeyB64, plaintext) {
         if (!this.#privateKey || !this.#publicKey) {
@@ -217,7 +207,6 @@ export class HardwareKeyModule {
             outContainer?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
             UIModule.showMessage(this.i18n.hk_encrypt_success || 'Message encrypted with hardware key!', 'success');
-            UIModule.updateQRButtons();
             this.app.hasProcessed = true;
             UIModule.updateContextActions(this.app.currentMode, this.app.hasProcessed);
 
@@ -287,7 +276,6 @@ export class HardwareKeyModule {
             outContainer?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
             UIModule.showMessage(this.i18n.hk_decrypt_success || 'Message decrypted successfully!', 'success');
-            UIModule.updateQRButtons();
             this.app.hasProcessed = true;
             UIModule.updateContextActions(this.app.currentMode, this.app.hasProcessed);
 

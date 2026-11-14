@@ -35,10 +35,4 @@ export class SettingsModule {
         localStorage.removeItem("cipherbrickSettings");
         return this.loadSettings();
     }
-
-    static closeSettingsModal() {
-        const settingsModalEl = document.getElementById("settingsModal");
-        const settingsModal = bootstrap.Modal.getInstance(settingsModalEl);
-        if (settingsModal) settingsModal.hide();
-    }
 }
