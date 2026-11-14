@@ -42,7 +42,8 @@ export class QRModule {
         return this.errorCorrectionLevel(this.payloadByteLength(text)) !== null;
     }
 
-    // Parses a payload string: CipherBrick|<mode>|[stealth|]<message>. Every way a payload
+    // Parses a payload string: CipherBrick|<mode>|[stealth|]<message>. The "stealth" token
+    // marks a Simple-mode message; the word is part of the format and stays as it is. Every way a payload
     // reaches the app (QR scan, audio, the Payload box, the message box) goes through here.
     // The label and the mode are matched in any letter case and whitespace around the
     // string and around the message is dropped; whatever else pasting did to the message
@@ -55,18 +56,18 @@ export class QRModule {
         if (parts.length < 3) return null;
 
         const mode = parts[1].toLowerCase();
-        let stealth = false;
+        let simple = false;
         let payload = "";
 
         if (parts[2].toLowerCase() === "stealth") {
-            stealth = true;
+            simple = true;
             payload = parts.slice(3).join("|");
         } else {
             payload = parts.slice(2).join("|");
         }
 
         if (!["encrypt", "decrypt"].includes(mode)) return null;
-        return { mode, payload: payload.trim(), stealth };
+        return { mode, payload: payload.trim(), simple };
     }
 
     // Says which mode a pasted string needs: 'hkpm', 'simple' or 'standard', or null when
@@ -77,7 +78,7 @@ export class QRModule {
         const wrapped = this.parseCipherBrickQR(trimmed);
         if (/^CBHK1:/i.test(wrapped ? wrapped.payload : trimmed)) return 'hkpm';
         if (!wrapped || wrapped.mode !== 'encrypt') return null;
-        return wrapped.stealth ? 'simple' : 'standard';
+        return wrapped.simple ? 'simple' : 'standard';
     }
 
     // Builds the QR code for a payload and returns its grid of squares ("modules"):
@@ -220,8 +221,8 @@ export class QRModule {
         return true;
     }
 
-    static createQRPayload(mode, encryptedText, stealthMode) {
-        return stealthMode
+    static createQRPayload(mode, encryptedText, simpleMode) {
+        return simpleMode
             ? `CipherBrick|${mode}|stealth|${encryptedText}`
             : `CipherBrick|${mode}|${encryptedText}`;
     }

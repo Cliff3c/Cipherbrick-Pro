@@ -854,8 +854,8 @@ export class AudioModule {
 
 
     // Create audio payload in same format as QR codes for consistency
-    createAudioPayload(mode, encryptedText, stealthMode) {
-        return stealthMode
+    createAudioPayload(mode, encryptedText, simpleMode) {
+        return simpleMode
             ? `CipherBrick|${mode}|stealth|${encryptedText}`
             : `CipherBrick|${mode}|${encryptedText}`;
     }

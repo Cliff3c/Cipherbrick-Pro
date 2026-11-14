@@ -73,9 +73,6 @@ export class SessionModule {
     }
 
     static initializeSessionSecurity() {
-        // Reset stealth mode on refresh for security
-        sessionStorage.removeItem("stealthMode");
-
         // Clear sensitive inputs on load
         this.clearSensitiveData();
 

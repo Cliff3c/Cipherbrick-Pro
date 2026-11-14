@@ -21,7 +21,13 @@
       "ja": [],
       "zh-CN": []
     },
-    "awaitingWordingReview": [],
+    "awaitingWordingReview": [
+      "validation_key_required",
+      "validation_salt_required",
+      "validation_message_required",
+      "validation_ciphertext_required",
+      "validation_message_too_long"
+    ],
     "fallbackOnly": []
   },
   "brokenImports": []

@@ -7,7 +7,7 @@ import { stripPadding, base64Candidates, base64ToBytes } from './base64.js';
 //   v2: CB2:<body>     PBKDF2-SHA256, 600,000 iterations
 //
 // <body> is unchanged between versions: base64(iv[12] || AES-256-GCM ciphertext+tag),
-// with the base64 salt interleaved in Simple (stealth) mode.
+// with the base64 salt interleaved in Simple mode.
 //
 // Standard-mode bodies are written without "=" padding (since v1.2) and read with or
 // without it; see base64.js for why. Simple-mode bodies keep their "=" characters:

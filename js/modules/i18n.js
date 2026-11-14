@@ -405,6 +405,11 @@ export class I18nModule {
             "wizard_compare_fingerprints": "Before you use these credentials, compare fingerprints with your contact over a phone call or in person. If the fingerprints do not match, a public key was replaced on the way and the credentials must not be used.",
             "wizard_delete_key_file": "If you saved your keys to a file (cipherbrick-keys.json), delete it when this exchange is finished. Anyone who has that file and the share string can recover your key and salt.",
             "settings_version": "Version {version}",
+            "validation_key_required": "Key is required.",
+            "validation_salt_required": "Salt is required when not in Simple mode.",
+            "validation_message_required": "Message is required.",
+            "validation_ciphertext_required": "Encrypted message is required.",
+            "validation_message_too_long": "Message exceeds the 500-character limit.",
             "help_svg_shared_secret": "Same Shared Secret \u2192 Key + Salt"
         };
     }

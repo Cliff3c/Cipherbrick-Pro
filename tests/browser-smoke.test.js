@@ -508,6 +508,78 @@ test('HKPM works with a passkey on this device, and finds it again', { skip }, a
     assertNoPageErrors('using a passkey on this device');
 });
 
+// ── Mode (item 5.1) ──────────────────────────────────────────────────────────
+
+const shownMode = () => page.evaluate(`({
+    select: document.getElementById('modeSelect').value,
+    hardwareKeyPanel: document.getElementById('hkUiGroup').getClientRects().length > 0,
+    saltField: document.getElementById('salt').getClientRects().length > 0,
+    statusBar: document.getElementById('statusBar').textContent.includes('Simple') ? 'simple' : document.getElementById('statusBar').textContent.includes('HKPM') ? 'hkpm' : 'standard',
+})`);
+
+test('a mode change made in another tab is shown here, and ends this tab\'s hardware-key session', { skip }, async () => {
+    await activateHkpm();
+    assert.ok(await page.evaluate(`app.hardwareKey.getPublicKey()`), 'hardware key session active');
+    // Another tab chose Simple mode: localStorage changes and this tab receives a 'storage' event.
+    await page.evaluate(`
+        localStorage.setItem('cb.hardwareKeyMode', 'false');
+        localStorage.setItem('cb.simplifiedMode', 'true');
+        window.dispatchEvent(new StorageEvent('storage', { key: 'cb.simplifiedMode', newValue: 'true' }));
+        app.updateStatusBar(); 1`);
+    assert.deepEqual(await shownMode(), { select: 'simple', hardwareKeyPanel: false, saltField: false, statusBar: 'simple' });
+    assert.equal(await page.evaluate(`app.hardwareKey.getPublicKey()`), null, 'the hardware-key session ended');
+
+    // A storage event about something else changes nothing.
+    await page.evaluate(`window.dispatchEvent(new StorageEvent('storage', { key: 'cipherbrickSettings' })); 1`);
+    assert.equal((await shownMode()).select, 'simple');
+
+    await chooseMode('standard');
+    assertNoPageErrors('following another tab');
+});
+
+test('a received payload switches to the mode it needs, hardware-key panel included', { skip }, async () => {
+    const usePayload = async text => {
+        await switchTo('decrypt');
+        await page.evaluate(`document.getElementById('pastedPayload').value = ${JSON.stringify(text)}; document.getElementById('usePayloadBtn').click(); app.updateStatusBar(); 1`);
+    };
+    await activateHkpm();
+    await usePayload('CipherBrick|encrypt|stealth|CB2:AAAA');
+    assert.deepEqual(await shownMode(), { select: 'simple', hardwareKeyPanel: false, saltField: false, statusBar: 'simple' });
+    assert.equal(await page.evaluate(`localStorage.getItem('cb.simplifiedMode') + localStorage.getItem('cb.hardwareKeyMode')`), 'truefalse');
+    assert.equal(await page.evaluate(`app.hardwareKey.getPublicKey()`), null, 'leaving HKPM ended the hardware-key session');
+
+    await usePayload('CipherBrick|encrypt|CB2:AAAA');
+    assert.deepEqual(await shownMode(), { select: 'standard', hardwareKeyPanel: false, saltField: true, statusBar: 'standard' });
+
+    await usePayload('CipherBrick|encrypt|CBHK1:AAAA');
+    assert.deepEqual(await shownMode(), { select: 'hkpm', hardwareKeyPanel: true, saltField: false, statusBar: 'hkpm' });
+
+    await chooseMode('standard');
+    assertNoPageErrors('switching mode for a payload');
+});
+
+test('validation messages come from the language file', { skip }, async () => {
+    await chooseMode('standard');
+    await switchTo('encrypt');
+    const runEmpty = async (key, salt, input) => {
+        await page.evaluate(`(() => {
+            document.getElementById('key').value = ${JSON.stringify(key)};
+            document.getElementById('salt').value = ${JSON.stringify(salt)};
+            document.getElementById('inputText').value = ${JSON.stringify(input)};
+            document.getElementById('processButton').click(); })()`);
+        return page.waitFor(`document.getElementById('messageBox').textContent`, 'a message');
+    };
+    assert.equal(await runEmpty('', 'salt', 'hi'), 'Key is required.');
+    assert.equal(await runEmpty(KEY, '', 'hi'), 'Salt is required when not in Simple mode.');
+    assert.equal(await runEmpty(KEY, SALT, ''), 'Message is required.');
+    assert.equal(await runEmpty(KEY, SALT, 'x'.repeat(501)), 'Message exceeds the 500-character limit.');
+    await page.evaluate(`app.i18nStrings.validation_key_required = 'TRANSLATED'; 1`);
+    assert.equal(await runEmpty('', 'salt', 'hi'), 'TRANSLATED');
+    await page.evaluate(`app.i18nStrings.validation_key_required = 'Key is required.'; 1`);
+    await click('clearButton');
+    assertNoPageErrors('showing validation messages');
+});
+
 // ── Clearing (item 5.7) ──────────────────────────────────────────────────────
 
 // Puts something secret in every place the app can hold one: the main form, the Payload
@@ -767,7 +839,7 @@ async function encryptAndPressQR(message, fill = '', { keepOpen = false } = {}) 
         'a QR code or a message');
     const result = {
         outcome,
-        payload: await page.evaluate(`import('/js/modules/qr.js').then(({ QRModule }) => QRModule.createQRPayload('encrypt', ${JSON.stringify(output)}, sessionStorage.getItem('stealthMode') === 'true'))`),
+        payload: await page.evaluate(`Promise.all([import('/js/modules/qr.js'), import('/js/modules/mode.js')]).then(([{ QRModule }, { isSimpleMode }]) => QRModule.createQRPayload('encrypt', ${JSON.stringify(output)}, isSimpleMode()))`),
         message: await page.evaluate(`document.getElementById('messageBox').textContent`),
         dialogOpen: await page.evaluate(`document.getElementById('qrModal').classList.contains('show')`),
     };
@@ -831,9 +903,12 @@ test('the v1.1 decoder, running in this browser, reads v1.2 output', { skip }, a
         for (let length = 1; length <= 6; length++) {
             const message = 'm'.repeat(length);
             const ciphertext = await run('encrypt', message);
-            // The v1.1 module reads the mode from sessionStorage, which the page has just set.
-            const readByV11 = await page.evaluate(`import('/tests/fixtures/v1.1/crypto.js').then(v11 =>
-                v11.CryptoModule.decrypt(${JSON.stringify(KEY)}, ${JSON.stringify(SALT)}, ${JSON.stringify(ciphertext)}))`);
+            // The v1.1 module reads the mode from sessionStorage.stealthMode, which v1.1 pages wrote
+            // and v1.2 pages no longer do; set it here for the old decoder.
+            const readByV11 = await page.evaluate(`import('/tests/fixtures/v1.1/crypto.js').then(v11 => {
+                sessionStorage.setItem('stealthMode', ${JSON.stringify(String(mode === 'simple'))});
+                return v11.CryptoModule.decrypt(${JSON.stringify(KEY)}, ${JSON.stringify(SALT)}, ${JSON.stringify(ciphertext)});
+            }).finally(() => sessionStorage.removeItem('stealthMode'))`);
             assert.equal(readByV11, message, `${mode}, ${length} characters: ${ciphertext}`);
         }
     }

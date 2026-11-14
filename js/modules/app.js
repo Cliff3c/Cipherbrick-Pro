@@ -16,6 +16,7 @@ import { AudioTransmissionModule } from './audiotransmission.js';
 import { HardwareKeyModule } from './hardwarekey.js';
 import { generateStrongKey, generateRandomString, generatePassphrase } from './random.js';
 import { APP_VERSION } from './version.js';
+import { getMode, saveMode, isSimpleMode, isHkpmMode, MODE_STORAGE_KEYS } from './mode.js';
 
 // ---- Audio TX Protocol setting (localStorage-backed) ----
 const CB_TX_PROTOCOL_KEY = 'cb.txProtocol';
@@ -86,7 +87,7 @@ export class CipherBrickApp {
         this.setupModeSelectUI();
         this.setupHardwareKeyButtons();
         this.showAppVersion();
-        UIModule.updateStealthUI();
+        UIModule.updateSimpleModeUI();
         await this.setMode('encrypt');  // Add await since setMode is async
 
         // Initialize timers
@@ -264,8 +265,7 @@ export class CipherBrickApp {
             const gen = e.target.closest('#generateQRBtn');
             if (gen) {
                 const output = document.getElementById('outputText')?.value || '';
-                const stealth = sessionStorage.getItem('stealthMode') === 'true';
-                const payload = QRModule.createQRPayload('encrypt', output, stealth);
+                const payload = QRModule.createQRPayload('encrypt', output, isSimpleMode());
 
                 // What matters is the size of the string that goes into the code, not the
                 // length of the message it was made from (which may have been edited since).
@@ -426,20 +426,11 @@ export class CipherBrickApp {
 
         if (!modeSelect) return;
 
-        const getStoredMode = () => {
-            if (localStorage.getItem('cb.hardwareKeyMode') === 'true') return 'hkpm';
-            if (localStorage.getItem('cb.simplifiedMode') === 'true') return 'simple';
-            return 'standard';
-        };
-
-        const saveMode = (mode) => {
-            localStorage.setItem('cb.hardwareKeyMode', mode === 'hkpm' ? 'true' : 'false');
-            localStorage.setItem('cb.simplifiedMode', mode === 'simple' ? 'true' : 'false');
-            sessionStorage.setItem('stealthMode', mode === 'simple' ? 'true' : 'false');
-        };
-
-        const applyMode = (mode) => {
+        // Shows `mode` everywhere it appears: the dropdown, the hardware-key panel, the salt
+        // field, the Key Exchange option and the mode description. Does not store it.
+        this.showMode = (mode) => {
             const isStandard = mode === 'standard';
+            modeSelect.value = mode;
 
             // Key Exchange Tools: only enabled in Standard
             if (advancedToggle && keWrapper) {
@@ -462,27 +453,26 @@ export class CipherBrickApp {
             // Mode description
             const modeDesc = document.getElementById('modeDesc');
             if (modeDesc) modeDesc.textContent = this.i18nStrings['mode_' + mode + '_desc'] || '';
+
+            this.updateHardwareKeyUI();     // must run before updateSimpleModeUI, which has the final say on the salt field
+            UIModule.updateSimpleModeUI();
+            this.shownMode = mode;
         };
 
         // Restore state
-        const initialMode = getStoredMode();
-        modeSelect.value = initialMode;
         if (advancedToggle) advancedToggle.checked = localStorage.getItem('cb.advancedMode') === 'true';
-        applyMode(initialMode);
-        saveMode(initialMode);       // re-sync sessionStorage after loadSettings() may have overwritten stealthMode
-        this.updateHardwareKeyUI();  // must run before updateStealthUI so stealth has final say on salt
-        UIModule.updateStealthUI();
+        this.showMode(getMode());
 
         // Mode dropdown change
-        modeSelect.addEventListener('change', (e) => {
-            const mode = e.target.value;
-            if (localStorage.getItem('cb.hardwareKeyMode') === 'true' && mode !== 'hkpm') {
-                this.hardwareKey?.clearSession();
-            }
-            saveMode(mode);
-            applyMode(mode);
-            this.updateHardwareKeyUI();  // must run before updateStealthUI so stealth wins
-            UIModule.updateStealthUI();
+        modeSelect.addEventListener('change', (e) => this.switchMode(e.target.value));
+
+        // A mode change in another tab: show it here too, and end this tab's hardware-key
+        // session if that tab left HKPM. (The 'storage' event only fires in the other tabs.)
+        window.addEventListener('storage', (e) => {
+            if (e.key !== null && !MODE_STORAGE_KEYS.includes(e.key)) return;
+            const mode = getMode();
+            if (this.shownMode === 'hkpm' && mode !== 'hkpm') this.hardwareKey?.clearSession();
+            this.showMode(mode);
         });
 
         // Key Exchange Tools checkbox
@@ -491,6 +481,20 @@ export class CipherBrickApp {
             localStorage.setItem('cb.advancedMode', enabled ? 'true' : 'false');
             advancedGroup?.classList.toggle('d-none', !enabled);
         });
+    }
+
+    // Stores a new mode and shows it. Leaving HKPM ends the hardware-key session.
+    switchMode(mode) {
+        if (this.shownMode === 'hkpm' && mode !== 'hkpm') this.hardwareKey?.clearSession();
+        saveMode(mode);
+        this.showMode(mode);
+    }
+
+    // A received payload (QR code, audio, the Payload box) says which mode it needs:
+    // switch to it, so the message can be decrypted without a trip to Settings.
+    applyModeForPayload(text) {
+        const needed = QRModule.requiredMode(text);
+        if (needed && needed !== getMode()) this.switchMode(needed);
     }
 
     setupHardwareKeyButtons() {
@@ -525,7 +529,7 @@ export class CipherBrickApp {
     }
 
     updateHardwareKeyUI() {
-        const isOn = localStorage.getItem('cb.hardwareKeyMode') === 'true';
+        const isOn = isHkpmMode();
         const mode = this.currentMode;
 
         // Show/hide key exchange toolbar button based on HKPM state
@@ -750,7 +754,7 @@ export class CipherBrickApp {
         this.setGenerateControlsVisible(this.currentMode);
 
         // Update Hardware Key UI elements for new mode
-        if (localStorage.getItem('cb.hardwareKeyMode') === 'true') {
+        if (isHkpmMode()) {
             this.updateHardwareKeyUI();
             // Hide Reply row and sender key when switching modes
             const replyRow = document.getElementById('hkReplyRow');
@@ -760,7 +764,7 @@ export class CipherBrickApp {
         }
 
         // Update the input label based on mode (skip if HK mode already set it via updateHardwareKeyUI)
-        if (localStorage.getItem('cb.hardwareKeyMode') !== 'true') {
+        if (!isHkpmMode()) {
             const inputLabel = document.getElementById("inputLabel");
             if (inputLabel) {
                 if (mode === 'encrypt') {
@@ -857,29 +861,11 @@ export class CipherBrickApp {
         const txSel2 = document.getElementById('cb-setting-txProtocol');
         if (txSel2) txSel2.value = CB_TX_PROTOCOL_DEFAULT;
 
-        // Reset both modes
+        // Back to Standard mode, with Key Exchange Tools off
         localStorage.removeItem('cb.advancedMode');
-        localStorage.removeItem('cb.simplifiedMode');
-        localStorage.removeItem('cb.hardwareKeyMode');
-        sessionStorage.setItem('stealthMode', 'false');
-
-        const modeSelect = document.getElementById('modeSelect');
-        if (modeSelect) modeSelect.value = 'standard';
-
         const advToggle = document.getElementById('advancedModeToggle');
-        const advGrp = document.getElementById('advancedToolGroup');
-        const keWrapper = document.getElementById('keyExchangeToolsWrapper');
-        const hkGroup = document.getElementById('hkUiGroup');
-
-        if (advToggle) {
-            advToggle.checked = false;
-            advToggle.disabled = false;
-            keWrapper?.classList.remove('text-muted');
-        }
-        if (advGrp) advGrp.classList.add('d-none');
-        if (hkGroup) hkGroup.classList.add('d-none');
-
-        UIModule.updateStealthUI();
+        if (advToggle) advToggle.checked = false;
+        this.switchMode('standard');
         this.wizard?.resetExchangeUI();
         UIModule.showMessage(this.i18nStrings.settings_reset_done || "Settings reset to default values.", "info");
         this._closeSettingsModalSafely();
@@ -914,9 +900,7 @@ export class CipherBrickApp {
             const input = inputEl.value.trim();
             const detectedMode = this.detectPayloadMode(input);
             if (detectedMode) {
-                const currentAppMode = localStorage.getItem('cb.hardwareKeyMode') === 'true' ? 'hkpm'
-                    : localStorage.getItem('cb.simplifiedMode') === 'true' ? 'simple'
-                    : 'standard';
+                const currentAppMode = getMode();
                 if (detectedMode !== currentAppMode) {
                     const modeNames = {
                         standard: this.i18nStrings.mode_standard || 'Standard',
@@ -937,7 +921,7 @@ export class CipherBrickApp {
         }
 
         // Delegate to Hardware Key Mode if enabled
-        if (localStorage.getItem('cb.hardwareKeyMode') === 'true') {
+        if (isHkpmMode()) {
             return await this.hardwareKey.process();
         }
 
@@ -950,14 +934,18 @@ export class CipherBrickApp {
 
         UIModule.showMessage("", "info", 0);
 
-        const stealthMode = sessionStorage.getItem("stealthMode") === "true";
+        const simpleMode = isSimpleMode();
         const keyValidation = ValidationModule.validateKey(key);
-        const saltValidation = ValidationModule.validateSalt(salt, stealthMode);
+        const saltValidation = ValidationModule.validateSalt(salt, simpleMode);
         const inputValidation = ValidationModule.validateInput(input, mode);
+        const translated = (key, english) => this.i18nStrings[key] || english;
 
-        if (!keyValidation.isValid) { UIModule.showMessage(keyValidation.error, "warning"); return; }
-        if (!saltValidation.isValid) { UIModule.showMessage(saltValidation.error, "warning"); return; }
-        if (!inputValidation.isValid) { UIModule.showMessage(inputValidation.errors.join(', '), "warning"); return; }
+        if (!keyValidation.isValid) { UIModule.showMessage(translated(keyValidation.errorKey, keyValidation.error), "warning"); return; }
+        if (!saltValidation.isValid) { UIModule.showMessage(translated(saltValidation.errorKey, saltValidation.error), "warning"); return; }
+        if (!inputValidation.isValid) {
+            UIModule.showMessage(inputValidation.errorKeys.map((key, i) => translated(key, inputValidation.errors[i])).join(' '), "warning");
+            return;
+        }
 
         if (mode === "encrypt") {
             const { level } = ValidationModule.calculateKeyStrength(key);
@@ -976,7 +964,7 @@ export class CipherBrickApp {
             if (outputContainer) outputContainer.style.display = 'block';
 
             if (mode === "encrypt") {
-                const encrypted = await CryptoModule.encrypt(key, salt, input, stealthMode);
+                const encrypted = await CryptoModule.encrypt(key, salt, input, simpleMode);
                 outputField.value = encrypted;
 
                 this.setEncryptInputsCollapsed(true); // collapse
@@ -989,7 +977,7 @@ export class CipherBrickApp {
                 UIModule.showMessage(this.i18nStrings.encrypt_complete || "Encryption complete.", "success");
             } else {
                 // DECRYPT MODE - Apply same collapsing behavior as encrypt
-                const decrypted = await CryptoModule.decrypt(key, salt, input, stealthMode);
+                const decrypted = await CryptoModule.decrypt(key, salt, input, simpleMode);
                 outputField.value = decrypted;
 
                 // NEW: Collapse input fields after successful decryption

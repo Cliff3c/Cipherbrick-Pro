@@ -92,33 +92,38 @@ export class ValidationModule {
 
     static validateInput(input, mode) {
         const errors = [];
+        const errorKeys = [];
         if (!input || input.trim().length === 0) {
-            errors.push(`${mode === 'encrypt' ? 'Message' : 'Encrypted data'} is required`);
+            errors.push(mode === 'encrypt' ? 'Message is required.' : 'Encrypted message is required.');
+            errorKeys.push(mode === 'encrypt' ? 'validation_message_required' : 'validation_ciphertext_required');
         }
         if (mode === 'encrypt' && input.length > 500) {
-            errors.push('Message exceeds 500 character limit');
+            errors.push('Message exceeds the 500-character limit.');
+            errorKeys.push('validation_message_too_long');
         }
+        // errors: English; errorKeys: the matching translated strings (app.js shows those)
         return {
             isValid: errors.length === 0,
-            errors: errors
+            errors: errors,
+            errorKeys: errorKeys
         };
     }
 
     static validateKey(key) {
         if (!key || key.trim().length === 0) {
-            return { isValid: false, error: 'Key is required' };
+            return { isValid: false, error: 'Key is required.', errorKey: 'validation_key_required' };
         }
 
         return { isValid: true };
     }
 
-    static validateSalt(salt, stealthMode = false) {
-        if (stealthMode) {
-            return { isValid: true }; // Salt not needed in stealth mode
+    static validateSalt(salt, simpleMode = false) {
+        if (simpleMode) {
+            return { isValid: true }; // Simple mode makes its own random salt
         }
 
         if (!salt || salt.trim().length === 0) {
-            return { isValid: false, error: 'Salt is required when not in stealth mode' };
+            return { isValid: false, error: 'Salt is required when not in Simple mode.', errorKey: 'validation_salt_required' };
         }
 
         return { isValid: true };

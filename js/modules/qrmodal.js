@@ -100,23 +100,11 @@ export class QRModalModule {
                         const parsed = QRModule.parseCipherBrickQR(decodedText);
                         if (parsed && parsed.payload) {
                             processedText = parsed.payload;
-                            // Handle stealth mode from old format — sync mode dropdown and storage
-                            if (parsed.stealth) {
-                                sessionStorage.setItem("stealthMode", "true");
-                                localStorage.setItem("cb.simplifiedMode", "true");
-                                localStorage.setItem("cb.hardwareKeyMode", "false");
-                                const modeSelect = document.getElementById("modeSelect");
-                                if (modeSelect) modeSelect.value = "simple";
-                            } else {
-                                sessionStorage.setItem("stealthMode", "false");
-                                localStorage.setItem("cb.simplifiedMode", "false");
-                                const modeSelect = document.getElementById("modeSelect");
-                                if (modeSelect && modeSelect.value === "simple") modeSelect.value = "standard";
-                            }
-                            UIModule.updateStealthUI();
+                            // Switch to the mode the payload needs
+                            this.app.applyModeForPayload(decodedText);
                         }
-                    } catch (parseError2) {
-                        console.warn('Failed to parse as old format too:', parseError2);
+                    } catch (parseError) {
+                        console.warn('Failed to parse the scanned payload:', parseError);
                     }
                 }
 

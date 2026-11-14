@@ -1,4 +1,5 @@
 // /js/modules/ui.js
+import { getMode } from './mode.js';
 export class UIModule {
     static updateModeUI(currentMode) {
         const encryptBtn = document.getElementById("encryptBtn");
@@ -73,15 +74,11 @@ export class UIModule {
         strengthBar.style.width = `${result.percent}%`;
     }
 
-    static updateStealthUI() {
-        const stealthEnabled = sessionStorage.getItem("stealthMode") === "true";
+    // The salt field is hidden in Simple mode (the salt is random and travels inside the
+    // message) and in HKPM (no salt at all).
+    static updateSimpleModeUI() {
         const saltField = document.getElementById("salt").parentElement;
-        // Hardware Key Mode hides the salt field itself — don't override it
-        if (localStorage.getItem('cb.hardwareKeyMode') === 'true') {
-            saltField.style.display = 'none';
-            return;
-        }
-        saltField.style.display = stealthEnabled ? "none" : "block";
+        saltField.style.display = getMode() === 'standard' ? "block" : "none";
     }
 
     static updateInputCharacterCount(inputLength, currentMode) {
@@ -165,14 +162,10 @@ export class UIModule {
         };
 
         // Determine active mode: HKPM > Simple > Standard
-        let modeName;
-        if (localStorage.getItem('cb.hardwareKeyMode') === 'true') {
-            modeName = i18nStrings['mode_hkpm'] || 'HKPM';
-        } else if (sessionStorage.getItem('stealthMode') === 'true') {
-            modeName = i18nStrings['mode_simple'] || 'Simple';
-        } else {
-            modeName = i18nStrings['mode_standard'] || 'Standard';
-        }
+        const mode = getMode();
+        const modeName = mode === 'hkpm' ? (i18nStrings['mode_hkpm'] || 'HKPM')
+            : mode === 'simple' ? (i18nStrings['mode_simple'] || 'Simple')
+            : (i18nStrings['mode_standard'] || 'Standard');
 
         const clearLabel = i18nStrings["ClearLabel"] || "Clear";
         const idleLabel = i18nStrings["IdleLabel"] || "Idle";

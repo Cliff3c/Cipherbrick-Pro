@@ -29,6 +29,7 @@ const APP_SHELL = [
   './js/modules/keyexchange.js',
   './js/modules/wizard.js',
   './js/modules/hardwarekey.js',
+  './js/modules/mode.js',
   './js/modules/p256.js',
   './js/modules/random.js',
   './js/modules/version.js',
