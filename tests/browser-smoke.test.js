@@ -137,6 +137,19 @@ test('the app loads with no console or CSP errors', { skip }, async () => {
     assertNoPageErrors('while loading');
 });
 
+test('Settings shows the app version, and the wizard\'s final steps carry the two reminders', { skip }, async () => {
+    const { APP_VERSION } = await import('../js/modules/version.js');
+    assert.equal(await page.evaluate(`document.getElementById('appVersionText').textContent`), `Version ${APP_VERSION}`);
+
+    const reminders = await page.evaluate(`['sendResult', 'receiveResult'].map(id => [...document.querySelectorAll('#' + id + ' [data-i18n="wizard_compare_fingerprints"], #' + id + ' [data-i18n="wizard_delete_key_file"]')].map(el => el.textContent.trim()))`);
+    for (const panel of reminders) {
+        assert.equal(panel.length, 2);
+        assert.match(panel[0], /compare fingerprints with your contact/);
+        assert.match(panel[1], /cipherbrick-keys\.json/);
+    }
+    assertNoPageErrors('reading Settings and the wizard');
+});
+
 test('the message box switches off keyboard corrections in decrypt mode only', { skip }, async () => {
     const attributes = `['autocorrect', 'autocapitalize', 'spellcheck'].map(name => document.getElementById('inputText').getAttribute(name))`;
     const choose = async action => {

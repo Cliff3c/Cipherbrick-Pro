@@ -15,6 +15,7 @@ import { PayloadModule } from './payload.js';
 import { AudioTransmissionModule } from './audiotransmission.js';
 import { HardwareKeyModule } from './hardwarekey.js';
 import { generateStrongKey, generateRandomString, generatePassphrase } from './random.js';
+import { APP_VERSION } from './version.js';
 
 // ---- Audio TX Protocol setting (localStorage-backed) ----
 const CB_TX_PROTOCOL_KEY = 'cb.txProtocol';
@@ -84,6 +85,7 @@ export class CipherBrickApp {
         SettingsModule.loadSettings();
         this.setupModeSelectUI();
         this.setupHardwareKeyButtons();
+        this.showAppVersion();
         UIModule.updateStealthUI();
         await this.setMode('encrypt');  // Add await since setMode is async
 
@@ -168,6 +170,7 @@ export class CipherBrickApp {
                 this.currentLang = selectedLang;
                 this.i18nStrings = await I18nModule.loadTranslations(this.currentLang);
                 I18nModule.applyTranslations(this.i18nStrings);
+                this.showAppVersion();
             });
         }
     }
@@ -860,6 +863,12 @@ export class CipherBrickApp {
 
         // 5. Values kept in sessionStorage.
         SessionModule.clearSensitiveData();
+    }
+
+    // "Version 1.2" at the bottom of Settings. Called at start and after a language change.
+    showAppVersion() {
+        const el = document.getElementById('appVersionText');
+        if (el) el.textContent = (this.i18nStrings.settings_version || 'Version {version}').replace('{version}', APP_VERSION);
     }
 
     // Generate and Copy buttons under the key and salt fields.

@@ -31,6 +31,7 @@ const APP_SHELL = [
   './js/modules/hardwarekey.js',
   './js/modules/p256.js',
   './js/modules/random.js',
+  './js/modules/version.js',
   './js/modules/wordlist.js',
   './js/modules/audiotransmission.js',
   './js/modules/base64.js',

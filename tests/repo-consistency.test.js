@@ -112,3 +112,11 @@ test('fallback strings match en.json where both define a key', () => {
         .map(([key]) => key);
     assert.deepEqual(different, [], 'en.json is the source of truth; copy its wording into the fallback table');
 });
+
+// Item 5.5: one version constant, shown in Settings.
+test('the app version is a plain release number', async () => {
+    const { APP_VERSION } = await import('../js/modules/version.js');
+    assert.match(APP_VERSION, /^\d+\.\d+(\.\d+)?$/);
+    assert.match(read('js/modules/app.js'), /showAppVersion\(\)/);
+    assert.match(read('index.html'), /id="appVersionText"/);
+});

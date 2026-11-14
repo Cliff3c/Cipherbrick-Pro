@@ -400,6 +400,7 @@
             <span style="color:#444;font-size:0.75rem;">|</span>
             <a href="https://cipherbrick.com/privacy.html" target="_blank" rel="noopener" style="text-decoration:none;font-size:0.82rem;color:#a0a0a0;" data-i18n="settings_privacy_link">Privacy</a>
           </div>
+          <div class="text-center mt-2" style="font-size:0.75rem;color:#808080;" id="appVersionText"></div>
 
         </div>
       </div>
@@ -717,6 +718,12 @@
                     encrypted and secure.</small>
                 </div>
 
+                <!-- Before the credentials are relied on (item 5.4) -->
+                <div class="alert alert-warning small mb-3">
+                  <div data-i18n="wizard_compare_fingerprints">Before you use these credentials, compare fingerprints with your contact over a phone call or in person. If the fingerprints do not match, a public key was replaced on the way and the credentials must not be used.</div>
+                  <div class="mt-2" data-i18n="wizard_delete_key_file">If you saved your keys to a file (cipherbrick-keys.json), delete it when this exchange is finished. Anyone who has that file can read the share string.</div>
+                </div>
+
                 <!-- Action Buttons -->
                 <div class="d-flex gap-2 justify-content-center">
                   <button id="editSendInputs" class="btn btn-outline-secondary btn-sm" data-i18n="wizard_edit_inputs">✏️ Edit Inputs</button>
@@ -763,6 +770,12 @@
                   <div class="text-center">
                     <button id="injectIntoApp" class="btn btn-warning" data-i18n="wizard_use_in_cipherbrick">🔄 Use in CipherBrick</button>
                   </div>
+                </div>
+
+                <!-- Before the credentials are relied on (item 5.4) -->
+                <div class="alert alert-warning small mb-3">
+                  <div data-i18n="wizard_compare_fingerprints">Before you use these credentials, compare fingerprints with your contact over a phone call or in person. If the fingerprints do not match, a public key was replaced on the way and the credentials must not be used.</div>
+                  <div class="mt-2" data-i18n="wizard_delete_key_file">If you saved your keys to a file (cipherbrick-keys.json), delete it when this exchange is finished. Anyone who has that file can read the share string.</div>
                 </div>
 
                 <!-- Action Buttons -->
