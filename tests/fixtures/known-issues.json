@@ -1,5 +1,5 @@
 {
-  "about": "Problems that already existed in v1.1 and are recorded here so the consistency tests can pass while still catching anything new. tests/repo-consistency.test.js fails if a problem appears that is not listed, and also if a listed problem has been fixed, so every list here can only shrink. Fix the problem, then delete its entry. One exception: i18n.awaitingWordingReview lists strings added during v1.2 that exist in en.json and the fallback table only, because the owner reviews English wording before it is translated. It must be empty before release.",
+  "about": "Problems that already existed in v1.1 and are recorded here so the consistency tests can pass while still catching anything new. tests/repo-consistency.test.js fails if a problem appears that is not listed, and also if a listed problem has been fixed, so every list here can only shrink. Fix the problem, then delete its entry. One exception: i18n.awaitingWordingReview lists strings added during v1.2 that exist in en.json and the fallback table only, because the owner reviews English wording before it is translated. It must be empty before release. i18n.awaitingRetranslation lists keys whose English was changed during v1.2: the other languages still hold the old wording until the owner approves the new English and they are retranslated. It must also be empty before release.",
   "i18n": {
     "missing": {
       "es": [],
@@ -32,7 +32,16 @@
       "update_reload",
       "help_warn_hkpm_reflection_replay"
     ],
-    "fallbackOnly": []
+    "fallbackOnly": [],
+    "awaitingRetranslation": [
+      "help_enc_step3",
+      "help_enc_step4",
+      "help_note_strong_key",
+      "help_faq_a_key_strength",
+      "help_faq_a_reset",
+      "help_session_model_p2",
+      "help_note_qr_density"
+    ]
   },
   "brokenImports": []
 }

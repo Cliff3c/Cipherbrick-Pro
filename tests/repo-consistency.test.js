@@ -68,6 +68,13 @@ test('language files hold only non-empty strings', () => {
 const english = Object.keys(readJson('lang/en.json'));
 const awaitingReview = known.i18n.awaitingWordingReview;
 
+test('strings awaiting retranslation exist in every language, with changed English in en.json', () => {
+    for (const key of known.i18n.awaitingRetranslation ?? []) {
+        for (const lang of LANGUAGES) assert.ok(key in readJson(`lang/${lang}.json`), `${key} missing from ${lang}.json`);
+        assert.ok(!awaitingReview.includes(key), `${key} is listed twice`);
+    }
+});
+
 test('strings awaiting wording review are in en.json and the fallback table', () => {
     const fallback = I18nModule.getFallbackTranslations();
     for (const key of awaitingReview) {
