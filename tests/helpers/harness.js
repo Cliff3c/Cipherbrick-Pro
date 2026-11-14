@@ -104,3 +104,16 @@ export async function openShareString(wizard, shareString) {
     if (!key || !salt) throw new Error('harness: share string produced no credentials');
     return { key, salt };
 }
+
+// Waits until check() returns something truthy and returns it. For values the modules
+// fill in without being awaited (the wizard's fingerprints). Gives up after `ms`.
+export async function waitUntil(check, ms = 5000) {
+    const deadline = Date.now() + ms;
+    for (;;) {
+        const value = check();
+        if (value) return value;
+        if (Date.now() > deadline) return value;
+        // setImmediate, not setTimeout: browser-env.js lets timers end the process, and this must not.
+        await new Promise(resolve => setImmediate(resolve));
+    }
+}

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { env } from './helpers/browser-env.js';
-import { activateHardwareKey, makeWizard, generateWizardKeys, createShareString, openShareString, b64ToBytes } from './helpers/harness.js';
+import { activateHardwareKey, makeWizard, generateWizardKeys, createShareString, openShareString, b64ToBytes, waitUntil } from './helpers/harness.js';
 import { vectors } from './helpers/vectors.js';
 import * as current from './helpers/current-modules.js';
 import { stripPadding, base64Candidates, base64ToBytes } from '../js/modules/base64.js';
@@ -551,7 +551,7 @@ async function fingerprintShownBy(modules, publicKeyText) {
     shown.textContent = '';
     wizard.state.publicKeyB64 = publicKeyText;
     wizard.showExportSection();   // starts the (unawaited) fingerprint calculation
-    for (let i = 0; i < 200 && !shown.textContent; i++) await new Promise(resolve => setImmediate(resolve));
+    await waitUntil(() => shown.textContent, 1500);   // short: some calls expect no fingerprint at all
     return shown.textContent;
 }
 

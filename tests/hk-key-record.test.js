@@ -7,7 +7,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { env } from './helpers/browser-env.js';
-import { activateHardwareKey, tryActivateHardwareKey, bytesToB64 } from './helpers/harness.js';
+import { activateHardwareKey, tryActivateHardwareKey, bytesToB64, waitUntil } from './helpers/harness.js';
 import * as current from './helpers/current-modules.js';
 
 const CREDENTIAL = bytesToB64(new Uint8Array(16).fill(1));
@@ -57,7 +57,7 @@ test('the panel shows the fingerprint in the wizard\'s format', async () => {
     const wizardShown = env.el('generatedPublicKeyFingerprintValue');
     wizard.state.publicKeyB64 = await hk.getPublicKey();
     wizard.showExportSection();
-    for (let i = 0; i < 200 && !wizardShown.textContent; i++) await new Promise(resolve => setImmediate(resolve));
+    await waitUntil(() => wizardShown.textContent);
     assert.equal(wizardShown.textContent, shown);
 
     hk.clearSession();
