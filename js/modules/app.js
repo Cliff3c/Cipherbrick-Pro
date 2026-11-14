@@ -89,7 +89,7 @@ export class CipherBrickApp {
 
         // Initialize timers
         this.updateStatusBar();
-        SessionModule.initializeIdleTimer(UIModule, () => this.updateStatusBar(), () => this.i18nStrings);
+        SessionModule.initializeIdleTimer(UIModule, () => this.updateStatusBar(), () => this.i18nStrings, () => this.clearSensitiveState());
         setInterval(() => this.updateStatusBar(), 1000);
 
         // Sync Audio TX Protocol selector (UI ↔ localStorage)
@@ -128,8 +128,7 @@ export class CipherBrickApp {
         if (window.Capacitor?.Plugins?.App) {
             window.Capacitor.Plugins.App.addListener('appStateChange', ({ isActive }) => {
                 if (isActive && window.sessionExpiresAt && Date.now() >= window.sessionExpiresAt) {
-                    SessionModule.clearSensitiveData();
-                    this.hardwareKey?.clearSession();
+                    this.clearSensitiveState();
                 }
             });
         }
@@ -199,53 +198,8 @@ export class CipherBrickApp {
         }
 
         document.getElementById("clearButton").addEventListener("click", () => {
-            this.hasProcessed = false;
-            // Run UI helpers first
-            UIModule.clearForm(false, false, this.i18nStrings);
-            UIModule.updateContextActions(this.currentMode, this.hasProcessed);
-            UIModule.resetContextUI();
-
-            // Hide output container when clearing
-            const outputContainer = document.getElementById('outputTextContainer');
-            if (outputContainer) outputContainer.style.display = 'none';
-
-            // Bring the inputs back into view
-            const grp = document.getElementById('encryptFormFields');
-            if (grp) {
-                try {
-                    const inst = bootstrap.Collapse.getOrCreateInstance(grp, { toggle: false });
-                    inst.show();
-                } catch (e) { /* ignore */ }
-            }
-
-            // Reset context sections based on current mode
-            if (this.currentMode === 'encrypt') {
-                const after = document.getElementById('encryptAfterActions');
-                const before = document.getElementById('encryptBeforeActions');
-                if (after) after.style.display = 'none';
-                if (before) before.style.display = 'block';
-            } else {
-                // NEW: Handle decrypt mode reset
-                const decryptAfter = document.getElementById('decryptAfterActions');
-                const decryptBefore = document.getElementById('decryptBeforeActions');
-                if (decryptAfter) decryptAfter.style.display = 'none';
-                if (decryptBefore) decryptBefore.style.display = 'block';
-            }
-
-            // Clear output box
-            const out = document.getElementById('outputText');
-            if (out) out.value = '';
-
-            // Also nuke advanced Key Exchange memory + fields
-            this._clearKxMemory?.();
-            this._clearKxUIFields?.();
-
-            // Clear Hardware Key session and fields if HK mode is active
-            if (localStorage.getItem('cb.hardwareKeyMode') === 'true') {
-                const recipientInput = document.getElementById('hkRecipientKeyInput');
-                if (recipientInput) recipientInput.value = '';
-                this.hardwareKey?.clearSession();
-            }
+            this.clearSensitiveState();
+            UIModule.showMessage(this.i18nStrings.form_cleared || "All form fields have been cleared.", "info");
         });
 
         // Key visibility toggle
@@ -858,6 +812,54 @@ export class CipherBrickApp {
             tabInput.addEventListener("click", () => UIModule.switchToTab("input"));
             tabOutput.addEventListener("click", () => UIModule.switchToTab("output"));
         }
+    }
+
+    // Clears everything that should not outlive a session. One routine, used by the
+    // Reset button, by the idle timeout, and when the app comes back after the session
+    // expired in the background, so that none of them can clear less than the others.
+    clearSensitiveState() {
+        // 1. The main form: key, salt, message, output, strength meter, QR picture.
+        this.hasProcessed = false;
+        UIModule.clearForm(true, false, this.i18nStrings);
+        UIModule.updateContextActions(this.currentMode, this.hasProcessed);
+        UIModule.resetContextUI();
+
+        const outputContainer = document.getElementById('outputTextContainer');
+        if (outputContainer) outputContainer.style.display = 'none';
+
+        // Bring the inputs back into view
+        const grp = document.getElementById('encryptFormFields');
+        if (grp) {
+            try {
+                bootstrap.Collapse.getOrCreateInstance(grp, { toggle: false }).show();
+            } catch (e) { /* ignore */ }
+        }
+
+        // Back to the "before" actions of the current mode
+        const [before, after] = this.currentMode === 'encrypt'
+            ? ['encryptBeforeActions', 'encryptAfterActions']
+            : ['decryptBeforeActions', 'decryptAfterActions'];
+        const afterEl = document.getElementById(after);
+        const beforeEl = document.getElementById(before);
+        if (afterEl) afterEl.style.display = 'none';
+        if (beforeEl) beforeEl.style.display = 'block';
+
+        // 2. Other places that hold pasted ciphertext, keys or a generated code.
+        ['pastedPayload', 'hkRecipientKeyInput'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        const qrPreview = document.getElementById('qrModalPreview');
+        if (qrPreview) qrPreview.innerHTML = '';
+
+        // 3. The hardware key session: the private key held in memory, in whatever mode.
+        this.hardwareKey?.clearSession();
+
+        // 4. The Key Exchange wizard: key pair, generated or received key and salt, share string.
+        this.wizard?.clearSecrets();
+
+        // 5. Values kept in sessionStorage.
+        SessionModule.clearSensitiveData();
     }
 
     // Generate and Copy buttons under the key and salt fields.

@@ -445,6 +445,28 @@ export class WizardModule {
         if (importPubKeyEl) importPubKeyEl.value = '';
     }
 
+    // Forgets everything secret the wizard holds: the key pair (in memory and in
+    // sessionStorage), the key and salt it generated or received, the share string, and
+    // every field that shows any of them. Part of CipherBrickApp.clearSensitiveState().
+    clearSecrets() {
+        this.clearAllKeys();
+        this.state.aesKey = '';
+        this.state.salt = '';
+        this.state.shareString = '';
+        this.state.currentFlow = null;
+
+        this.resetExchangeUI();
+        ['generatedPrivateKey', 'generatedPublicKey', 'currentPublicKey', 'exchangePublicKey', 'dialogPublicKey',
+         'senderAESKey', 'senderSalt'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        ['generatedPublicKeyFingerprint', 'exchangePublicKeyFingerprint'].forEach(id => {
+            document.getElementById(id)?.classList.add('d-none');
+        });
+        this.updateKeyStatus();
+    }
+
     downloadKeyPair() {
         const keyData = {
             privateKey: this.state.privateKeyB64,

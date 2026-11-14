@@ -92,3 +92,25 @@ test('the AES key derived for an HKPM message is not extractable, and still encr
     const sealed = await keyx.encryptMessageWithAESKey(sending, 'still works');
     assert.equal(await keyx.decryptMessageWithAESKey(receiving, sealed), 'still works');
 });
+
+// v1.2 item 5.7: the wizard's part of CipherBrickApp.clearSensitiveState().
+test('WizardModule.clearSecrets forgets the key pair, the generated credentials and the share string', async () => {
+    const { env } = await import('./helpers/browser-env.js');
+    const keys = await generateWizardKeys({ KeyExchangeModule });
+    const wizard = await makeWizard({ WizardModule, KeyExchangeModule }, keys);
+    const made = await createShareString(wizard, keys.publicKey);
+    assert.ok(made.shareString && wizard.state.keyPair && wizard.state.aesKey && wizard.state.salt);
+
+    const fields = ['generatedPrivateKey', 'generatedPublicKey', 'currentPublicKey', 'exchangePublicKey', 'dialogPublicKey', 'senderAESKey', 'senderSalt',
+                    'finalShareString', 'recipientPublicKey', 'receivedShareString', 'finalDecryptedKey', 'finalDecryptedSalt', 'importPrivateKey', 'importPublicKey'];
+    for (const id of fields) env.el(id).value = 'secret';
+    sessionStorage.setItem('cbwizard_keys', '{"left":"over"}');
+
+    wizard.clearSecrets();
+
+    assert.deepEqual(
+        { ...wizard.state, currentStep: undefined },
+        { keyPair: null, publicKeyB64: '', privateKeyB64: '', aesKey: '', salt: '', shareString: '', currentFlow: null, currentStep: undefined });
+    assert.deepEqual(fields.map(id => env.el(id).value), fields.map(() => ''));
+    assert.equal(sessionStorage.getItem('cbwizard_keys'), null);
+});

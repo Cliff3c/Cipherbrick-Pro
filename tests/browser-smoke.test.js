@@ -495,6 +495,87 @@ test('HKPM works with a passkey on this device, and finds it again', { skip }, a
     assertNoPageErrors('using a passkey on this device');
 });
 
+// ── Clearing (item 5.7) ──────────────────────────────────────────────────────
+
+// Puts something secret in every place the app can hold one: the main form, the Payload
+// box, an active hardware-key session, and the Key Exchange wizard after a share string.
+async function fillEverySecretPlace() {
+    await activateHkpm();
+    await page.evaluate(`(async () => {
+        document.getElementById('key').value = 'a key';
+        document.getElementById('salt').value = 'a salt';
+        document.getElementById('inputText').value = 'a message';
+        document.getElementById('outputText').value = 'an output';
+        document.getElementById('pastedPayload').value = 'CipherBrick|encrypt|CB2:pasted';
+        document.getElementById('hkRecipientKeyInput').value = 'a recipient key';
+        document.getElementById('qrModalPreview').innerHTML = '<img alt="a code">';
+        await app.wizard.handleGenerateKeys();
+        document.getElementById('recipientPublicKey').value = app.wizard.state.publicKeyB64;
+        await app.wizard.handleCreateShareString();
+        document.getElementById('receivedShareString').value = app.wizard.state.shareString;
+    })()`);
+}
+
+// Everything fillEverySecretPlace filled, as it stands now.
+const secretPlaces = () => page.evaluate(`(async () => ({
+    form: ['key', 'salt', 'inputText', 'outputText', 'pastedPayload', 'hkRecipientKeyInput'].map(id => document.getElementById(id).value),
+    qrPictures: document.getElementById('qrModalPreview').children.length,
+    hardwareKeyPublicKey: await app.hardwareKey.getPublicKey(),
+    hardwareKeyPanelShown: document.getElementById('hkPublicKeyContainer').getClientRects().length > 0,
+    hardwareKeyFingerprint: document.getElementById('hkMyKeyFingerprintValue').textContent,
+    wizardState: [!!app.wizard.state.keyPair, app.wizard.state.publicKeyB64, app.wizard.state.privateKeyB64, app.wizard.state.aesKey, app.wizard.state.salt, app.wizard.state.shareString],
+    wizardFields: ['generatedPrivateKey', 'generatedPublicKey', 'currentPublicKey', 'exchangePublicKey', 'dialogPublicKey', 'senderAESKey', 'senderSalt',
+                   'finalShareString', 'recipientPublicKey', 'receivedShareString', 'finalDecryptedKey', 'finalDecryptedSalt', 'importPrivateKey', 'importPublicKey']
+                   .map(id => document.getElementById(id)?.value ?? ''),
+    sessionStorage: ['cipherKey', 'cipherSalt', 'hk.myPublicKey', 'hk.recipientPublicKey', 'hk.lastSenderPublicKey', 'cbwizard_keys', 'cipherBrickAppState'].map(key => sessionStorage.getItem(key)),
+}))()`);
+
+const NOTHING_LEFT = {
+    form: ['', '', '', '', '', ''],
+    qrPictures: 0,
+    hardwareKeyPublicKey: null,
+    hardwareKeyPanelShown: false,
+    hardwareKeyFingerprint: '',
+    wizardState: [false, '', '', '', '', ''],
+    wizardFields: Array(14).fill(''),
+    sessionStorage: Array(7).fill(null),
+};
+
+test('Reset, the idle timeout and returning after the session expired all clear the same things', { skip }, async () => {
+    // The places really are filled, so an empty result below means something.
+    await fillEverySecretPlace();
+    const filled = await secretPlaces();
+    assert.deepEqual(filled.form, ['a key', 'a salt', 'a message', 'an output', 'CipherBrick|encrypt|CB2:pasted', 'a recipient key']);
+    assert.ok(filled.hardwareKeyPublicKey && filled.hardwareKeyPanelShown && filled.hardwareKeyFingerprint, 'hardware key session active');
+    assert.deepEqual(filled.wizardState.map(Boolean), [true, true, true, true, true, true], 'wizard holds a key pair, a key, a salt and a share string');
+    assert.ok(filled.sessionStorage.includes(null) && filled.sessionStorage.some(value => value !== null));
+    assert.equal(filled.qrPictures, 1);
+
+    // 1. The Reset button.
+    await click('clearButton');
+    assert.deepEqual(await secretPlaces(), NOTHING_LEFT, 'after Reset');
+    assert.equal(await page.evaluate(`document.getElementById('messageBox').textContent`), 'All form fields cleared.');
+
+    // 2. The idle timeout. Any activity restarts the timer; run the one it starts instead of waiting.
+    await fillEverySecretPlace();
+    const minutes = Number(await page.evaluate(`document.getElementById('idleTimeout').value`));
+    const timers = await timersStartedBy(`document.dispatchEvent(new Event('keypress'))`);
+    assert.ok(timers.includes(minutes * 60000), `an idle timer of ${minutes} minutes was started: ${timers}`);
+    await page.evaluate(`window.__clipboardWrites = []; navigator.clipboard.writeText = async text => { window.__clipboardWrites.push(text); }; 1`);
+    await runTimerNow(minutes * 60000);
+    assert.deepEqual(await secretPlaces(), NOTHING_LEFT, 'after the idle timeout');
+    assert.match(await page.evaluate(`document.getElementById('messageBox').textContent`), /Session expired due to inactivity/);
+    assert.deepEqual(await page.evaluate(`window.__clipboardWrites`), [''], 'the idle timeout still empties the clipboard, as before');
+
+    // 3. The routine itself, which is what the backgrounded-app check calls.
+    await fillEverySecretPlace();
+    await page.evaluate(`app.clearSensitiveState(); 1`);
+    assert.deepEqual(await secretPlaces(), NOTHING_LEFT, 'after clearSensitiveState()');
+
+    await chooseMode('standard');
+    assertNoPageErrors('clearing');
+});
+
 // ── QR codes (Phase 3) ───────────────────────────────────────────────────────
 
 // Builds the QR code for `text` at `level` with the bundled library, without drawing it.
