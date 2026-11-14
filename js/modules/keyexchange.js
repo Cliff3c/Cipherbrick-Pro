@@ -46,6 +46,8 @@ export class KeyExchangeModule {
     }
 
     // Derive AES key from private key and peer public key
+    // The AES key for one HKPM message. Not extractable: it is only ever handed to
+    // crypto.subtle.encrypt/decrypt, so nothing in the page can read its bytes.
     async deriveAESKey(privateKey, peerPublicKey) {
         return await this.crypto.subtle.deriveKey(
             {
@@ -54,7 +56,7 @@ export class KeyExchangeModule {
             },
             privateKey,
             { name: "AES-GCM", length: 256 },
-            true,
+            false,
             ["encrypt", "decrypt"]
         );
     }

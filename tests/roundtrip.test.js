@@ -76,3 +76,19 @@ test('Simple mode output differs every time for the same input', async () => {
     const b = await CryptoModule.encrypt('same key', '', 'same message', true);
     assert.notEqual(a, b);
 });
+
+// v1.2 item 5.2: the per-message AES key of HKPM cannot be read out of the browser.
+test('the AES key derived for an HKPM message is not extractable, and still encrypts and decrypts', async () => {
+    const keyx = new KeyExchangeModule({});
+    const alice = await keyx.generateKeyPair();
+    const bob = await keyx.generateKeyPair();
+    const sending = await keyx.deriveAESKey(alice.privateKey, bob.publicKey);
+    const receiving = await keyx.deriveAESKey(bob.privateKey, alice.publicKey);
+    for (const key of [sending, receiving]) {
+        assert.equal(key.extractable, false);
+        assert.deepEqual([...key.usages].sort(), ['decrypt', 'encrypt']);
+        await assert.rejects(crypto.subtle.exportKey('raw', key), 'exporting the key is refused');
+    }
+    const sealed = await keyx.encryptMessageWithAESKey(sending, 'still works');
+    assert.equal(await keyx.decryptMessageWithAESKey(receiving, sealed), 'still works');
+});
