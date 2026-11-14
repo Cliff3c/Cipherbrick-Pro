@@ -2,6 +2,8 @@
 export class SessionModule {
     static idleTimer = null;
     static sessionCountdown = null;
+    static expiresAt = null;     // when the session runs out; null once it has expired
+    static expireNow = () => {}; // set by resetIdleTimer
 
     // onExpire: what to clear when the session times out. app.js passes
     // CipherBrickApp.clearSensitiveState, the same routine the Reset button uses.
@@ -10,17 +12,22 @@ export class SessionModule {
         const minutes = parseInt(document.getElementById("idleTimeout").value) || 5;
         const timeoutMs = minutes * 60 * 1000;
 
-        // Set expiration timestamp globally
-        window.sessionExpiresAt = Date.now() + timeoutMs;
+        // Set expiration timestamp globally (the status bar's countdown reads it)
+        this.expiresAt = Date.now() + timeoutMs;
+        window.sessionExpiresAt = this.expiresAt;
 
-        // Schedule actual clearing
-        this.idleTimer = setTimeout(() => {
+        // What happens when the session runs out. Called by the timer, or straight away
+        // when the page comes back into view after the time has passed (isOverdue).
+        this.expireNow = () => {
+            clearTimeout(this.idleTimer);
+            this.expiresAt = null;
             if (onExpire) onExpire();
             else this.clearSensitiveData();
             navigator.clipboard.writeText("").catch(() => {});
             const s = getI18n();
             UIModule.showMessage(s.session_expired || "Session expired due to inactivity. All sensitive fields have been cleared.", "warning");
-        }, timeoutMs);
+        };
+        this.idleTimer = setTimeout(() => this.expireNow(), timeoutMs);
 
         // Live countdown updater
         clearInterval(this.sessionCountdown);
@@ -32,6 +39,13 @@ export class SessionModule {
             }
             updateStatusBarCallback();
         }, 1000);
+    }
+
+    // True when the session has run out but has not been cleared yet. Browsers delay or
+    // skip timers while a page is hidden (a phone in a pocket), so the timer alone can
+    // fire late.
+    static isOverdue() {
+        return this.expiresAt !== null && Date.now() >= this.expiresAt;
     }
 
     static initializeIdleTimer(UIModule, updateStatusBarCallback, getI18n = () => ({}), onExpire = null) {

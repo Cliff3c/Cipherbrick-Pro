@@ -126,14 +126,12 @@ export class CipherBrickApp {
             });
         }
 
-        // Capacitor: clear sensitive data if session expired while app was backgrounded
-        if (window.Capacitor?.Plugins?.App) {
-            window.Capacitor.Plugins.App.addListener('appStateChange', ({ isActive }) => {
-                if (isActive && window.sessionExpiresAt && Date.now() >= window.sessionExpiresAt) {
-                    this.clearSensitiveState();
-                }
-            });
-        }
+        // Coming back to the app after the session ran out in the background: clear at once
+        // (through clearSensitiveState, like the idle timeout) instead of waiting for the
+        // delayed timer, so nothing is on screen when the page is seen again.
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && SessionModule.isOverdue()) SessionModule.expireNow();
+        });
 
         // Restore app state if available (after audio refresh)
         this.audioTx.restoreAppState();

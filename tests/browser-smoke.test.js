@@ -554,7 +554,7 @@ const NOTHING_LEFT = {
     sessionStorage: Array(7).fill(null),
 };
 
-test('Reset, the idle timeout and returning after the session expired all clear the same things', { skip }, async () => {
+test('Reset, the idle timeout and returning to the page after the session expired all clear the same things', { skip }, async () => {
     // The places really are filled, so an empty result below means something.
     await fillEverySecretPlace();
     const filled = await secretPlaces();
@@ -580,10 +580,19 @@ test('Reset, the idle timeout and returning after the session expired all clear 
     assert.match(await page.evaluate(`document.getElementById('messageBox').textContent`), /Session expired due to inactivity/);
     assert.deepEqual(await page.evaluate(`window.__clipboardWrites`), [''], 'the idle timeout still empties the clipboard, as before');
 
-    // 3. The routine itself, which is what the backgrounded-app check calls.
+    // 3. Coming back to the page after the session ran out while it was hidden. The timer
+    // has not fired (browsers delay timers in hidden pages); the visibility check clears at once.
     await fillEverySecretPlace();
-    await page.evaluate(`app.clearSensitiveState(); 1`);
-    assert.deepEqual(await secretPlaces(), NOTHING_LEFT, 'after clearSensitiveState()');
+    const sessionModule = `import('/js/modules/session.js').then(m => m.SessionModule)`;
+    await page.evaluate(`document.dispatchEvent(new Event('keypress')); 1`);   // a fresh, unexpired session
+    await page.evaluate(`document.dispatchEvent(new Event('visibilitychange')); 1`);
+    assert.equal((await secretPlaces()).form[0], 'a key', 'nothing is cleared while the session is still running');
+    await page.evaluate(`${sessionModule}.then(SessionModule => { SessionModule.expiresAt = Date.now() - 1000; })`);   // ran out while hidden
+    assert.equal(await page.evaluate(`document.visibilityState`), 'visible');
+    await page.evaluate(`document.dispatchEvent(new Event('visibilitychange')); 1`);
+    assert.deepEqual(await secretPlaces(), NOTHING_LEFT, 'after returning to the page with the session expired');
+    assert.match(await page.evaluate(`document.getElementById('messageBox').textContent`), /Session expired due to inactivity/);
+    assert.equal(await page.evaluate(`${sessionModule}.then(SessionModule => SessionModule.isOverdue())`), false, 'handled once');
 
     await chooseMode('standard');
     assertNoPageErrors('clearing');
