@@ -576,5 +576,18 @@
   "salt_generated": "盐值已生成。对方解密时除了密钥，还需要相同的盐值。",
   "generate_passphrase_btn": "密码短语",
   "generate_failed": "无法生成密钥。请重新加载应用后重试。",
-  "qr_payload_too_long": "此消息太长，无法生成二维码。请使用“载荷”或“复制”以文本形式发送。"
+  "qr_payload_too_long": "此消息太长，无法生成二维码。请使用“载荷”或“复制”以文本形式发送。",
+  "hk_key_changed_title": "您的公钥已改变",
+  "hk_key_changed_body": "此硬件密钥现在给出的公钥与上次在本设备上使用时不同。持有您旧公钥的联系人无法通过新公钥联系您，较早的消息也可能无法解密。",
+  "hk_key_changed_previous": "之前的指纹：",
+  "hk_key_changed_new": "新的指纹：",
+  "hk_key_changed_accept": "使用新密钥",
+  "hk_key_changed_cancel": "取消",
+  "hk_key_changed_cancelled": "已取消激活。未使用新的公钥。",
+  "wizard_compare_fingerprints": "在使用这些凭据之前，请通过电话或当面与联系人核对指纹。如果指纹不一致，说明公钥在传递途中被替换，不得使用这些凭据。",
+  "wizard_delete_key_file": "如果您将密钥保存到了文件（cipherbrick-keys.json），请在本次交换完成后将其删除。同时拥有该文件和共享字符串的人可以恢复您的密钥和盐值。",
+  "settings_version": "版本 {version}",
+  "help_note_hkpm_fingerprint": "您的公钥下方会显示一个简短的指纹。应用会记住您的硬件密钥在此浏览器中给出的公钥，如果它某次给出了不同的公钥，就会提醒您。此检查仅针对当前浏览器，无法比较两台设备。要确认两台设备上的密钥相同，请比较各自显示的指纹。",
+  "help_note_hkpm_forward_secrecy": "HKPM 不具备前向保密（forward secrecy）。两位联系人之间始终使用同一个密钥，因此如果日后任何一方的硬件密钥或通行密钥被泄露，双方之间保存的所有消息都可能被读取。请删除不再需要的消息。",
+  "help_warn_hkpm_safari_key": "已知的浏览器限制：在 Safari 中，USB 或 NFC 安全密钥给出的公钥可能与同一密钥在其他浏览器中给出的不同，直到 Apple 发布 WebKit 错误 311099 的修复。保存在设备本身的通行密钥（Face ID 或 Touch ID）不受影响。"
 }

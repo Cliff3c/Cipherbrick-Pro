@@ -576,5 +576,18 @@
   "salt_generated": "Sal gerado. Seu contato precisa do mesmo sal, além da chave, para descriptografar.",
   "generate_passphrase_btn": "Frase secreta",
   "generate_failed": "Não foi possível gerar uma chave. Recarregue o aplicativo e tente novamente.",
-  "qr_payload_too_long": "Esta mensagem é longa demais para um código QR. Use Payload ou Copiar para enviá-la como texto."
+  "qr_payload_too_long": "Esta mensagem é longa demais para um código QR. Use Payload ou Copiar para enviá-la como texto.",
+  "hk_key_changed_title": "Sua chave pública mudou",
+  "hk_key_changed_body": "Esta chave de hardware agora fornece uma chave pública diferente da última vez que foi usada neste dispositivo. Contatos que têm sua chave pública antiga não conseguem alcançá-lo com a nova, e mensagens anteriores podem não ser descriptografadas.",
+  "hk_key_changed_previous": "Impressão digital anterior:",
+  "hk_key_changed_new": "Nova impressão digital:",
+  "hk_key_changed_accept": "Usar a nova chave",
+  "hk_key_changed_cancel": "Cancelar",
+  "hk_key_changed_cancelled": "Ativação cancelada. A nova chave pública não foi usada.",
+  "wizard_compare_fingerprints": "Antes de usar essas credenciais, compare as impressões digitais com seu contato por telefone ou pessoalmente. Se as impressões digitais não coincidirem, uma chave pública foi substituída no caminho e as credenciais não devem ser usadas.",
+  "wizard_delete_key_file": "Se você salvou suas chaves em um arquivo (cipherbrick-keys.json), exclua-o quando esta troca terminar. Quem tiver esse arquivo e a string de compartilhamento pode recuperar sua chave e seu sal.",
+  "settings_version": "Versão {version}",
+  "help_note_hkpm_fingerprint": "Uma impressão digital curta é exibida abaixo da sua chave pública. O aplicativo lembra qual chave sua chave de hardware forneceu neste navegador e avisa você se algum dia ela fornecer outra. Essa verificação é feita por navegador: ela não consegue comparar dois dispositivos. Para confirmar que dois dispositivos têm a mesma chave, compare a impressão digital exibida em cada um.",
+  "help_note_hkpm_forward_secrecy": "O HKPM não oferece sigilo direto (forward secrecy). Dois contatos sempre usam a mesma chave entre si, então, se a chave de hardware ou a passkey de qualquer um deles for comprometida mais tarde, todas as mensagens salvas entre eles poderão ser lidas. Exclua as mensagens de que você não precisa mais.",
+  "help_warn_hkpm_safari_key": "Limitação conhecida do navegador: no Safari, uma chave de segurança USB ou NFC pode fornecer uma chave pública diferente da que a mesma chave fornece em outros navegadores, até que a Apple publique a correção do bug 311099 do WebKit. Passkeys guardadas no próprio dispositivo (Face ID ou Touch ID) não são afetadas."
 }

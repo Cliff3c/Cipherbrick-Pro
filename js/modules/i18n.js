@@ -437,7 +437,7 @@ export class I18nModule {
             "hk_key_changed_cancel": "Cancel",
             "hk_key_changed_cancelled": "Activation cancelled. The new public key was not used.",
             "wizard_compare_fingerprints": "Before you use these credentials, compare fingerprints with your contact over a phone call or in person. If the fingerprints do not match, a public key was replaced on the way and the credentials must not be used.",
-            "wizard_delete_key_file": "If you saved your keys to a file (cipherbrick-keys.json), delete it when this exchange is finished. Anyone who has that file can read the share string.",
+            "wizard_delete_key_file": "If you saved your keys to a file (cipherbrick-keys.json), delete it when this exchange is finished. Anyone who has that file and the share string can recover your key and salt.",
             "settings_version": "Version {version}",
             "help_svg_shared_secret": "Same Shared Secret \u2192 Key + Salt"
         };

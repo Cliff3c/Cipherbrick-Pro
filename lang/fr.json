@@ -569,5 +569,18 @@
   "salt_generated": "Sel généré. Votre contact a besoin du même sel, en plus de la clé, pour déchiffrer.",
   "generate_passphrase_btn": "Phrase secrète",
   "generate_failed": "Impossible de générer une clé. Rechargez l'application et réessayez.",
-  "qr_payload_too_long": "Ce message est trop long pour un code QR. Utilisez Payload ou Copier pour l'envoyer sous forme de texte."
+  "qr_payload_too_long": "Ce message est trop long pour un code QR. Utilisez Payload ou Copier pour l'envoyer sous forme de texte.",
+  "hk_key_changed_title": "Votre clé publique a changé",
+  "hk_key_changed_body": "Cette clé matérielle donne maintenant une clé publique différente de la dernière fois qu'elle a été utilisée sur cet appareil. Les contacts qui ont votre ancienne clé publique ne peuvent pas vous joindre avec la nouvelle, et les anciens messages risquent de ne plus se déchiffrer.",
+  "hk_key_changed_previous": "Empreinte précédente :",
+  "hk_key_changed_new": "Nouvelle empreinte :",
+  "hk_key_changed_accept": "Utiliser la nouvelle clé",
+  "hk_key_changed_cancel": "Annuler",
+  "hk_key_changed_cancelled": "Activation annulée. La nouvelle clé publique n'a pas été utilisée.",
+  "wizard_compare_fingerprints": "Avant d'utiliser ces identifiants, comparez les empreintes avec votre contact par téléphone ou en personne. Si les empreintes ne correspondent pas, une clé publique a été remplacée en chemin et les identifiants ne doivent pas être utilisés.",
+  "wizard_delete_key_file": "Si vous avez enregistré vos clés dans un fichier (cipherbrick-keys.json), supprimez-le une fois cet échange terminé. Toute personne qui possède ce fichier et la chaîne de partage peut retrouver votre clé et votre sel.",
+  "settings_version": "Version {version}",
+  "help_note_hkpm_fingerprint": "Une courte empreinte s'affiche sous votre clé publique. L'application mémorise la clé que votre clé matérielle a donnée dans ce navigateur et vous avertit si elle en donne un jour une autre. Cette vérification se fait navigateur par navigateur : elle ne peut pas comparer deux appareils. Pour vérifier que deux appareils ont la même clé, comparez l'empreinte affichée sur chacun.",
+  "help_note_hkpm_forward_secrecy": "HKPM n'offre pas de confidentialité persistante (forward secrecy). Deux contacts utilisent toujours la même clé entre eux : si la clé matérielle ou la clé d'accès de l'un ou de l'autre est compromise plus tard, tous les messages conservés entre eux peuvent être lus. Supprimez les messages dont vous n'avez plus besoin.",
+  "help_warn_hkpm_safari_key": "Limitation connue du navigateur : dans Safari, une clé de sécurité USB ou NFC peut donner une clé publique différente de celle que donne la même clé dans d'autres navigateurs, tant qu'Apple n'a pas publié sa correction du bug WebKit 311099. Les clés d'accès conservées sur l'appareil lui-même (Face ID ou Touch ID) ne sont pas concernées."
 }

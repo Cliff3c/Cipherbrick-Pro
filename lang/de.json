@@ -553,5 +553,18 @@
   "salt_generated": "Salt erzeugt. Ihr Kontakt benötigt zum Entschlüsseln dasselbe Salt und den Schlüssel.",
   "generate_passphrase_btn": "Passphrase",
   "generate_failed": "Es konnte kein Schlüssel erzeugt werden. Laden Sie die App neu und versuchen Sie es erneut.",
-  "qr_payload_too_long": "Diese Nachricht ist zu lang für einen QR-Code. Verwenden Sie Payload oder Kopieren, um sie als Text zu senden."
+  "qr_payload_too_long": "Diese Nachricht ist zu lang für einen QR-Code. Verwenden Sie Payload oder Kopieren, um sie als Text zu senden.",
+  "hk_key_changed_title": "Ihr öffentlicher Schlüssel hat sich geändert",
+  "hk_key_changed_body": "Dieser Hardware-Schlüssel liefert jetzt einen anderen öffentlichen Schlüssel als bei der letzten Verwendung auf diesem Gerät. Kontakte mit Ihrem alten öffentlichen Schlüssel können Sie mit dem neuen nicht erreichen, und ältere Nachrichten lassen sich möglicherweise nicht entschlüsseln.",
+  "hk_key_changed_previous": "Bisheriger Fingerabdruck:",
+  "hk_key_changed_new": "Neuer Fingerabdruck:",
+  "hk_key_changed_accept": "Neuen Schlüssel verwenden",
+  "hk_key_changed_cancel": "Abbrechen",
+  "hk_key_changed_cancelled": "Aktivierung abgebrochen. Der neue öffentliche Schlüssel wurde nicht verwendet.",
+  "wizard_compare_fingerprints": "Bevor Sie diese Zugangsdaten verwenden, vergleichen Sie die Fingerabdrücke mit Ihrem Kontakt am Telefon oder persönlich. Stimmen die Fingerabdrücke nicht überein, wurde unterwegs ein öffentlicher Schlüssel ausgetauscht, und die Zugangsdaten dürfen nicht verwendet werden.",
+  "wizard_delete_key_file": "Wenn Sie Ihre Schlüssel in einer Datei gespeichert haben (cipherbrick-keys.json), löschen Sie sie nach Abschluss dieses Austauschs. Wer diese Datei und den Freigabe-String hat, kann Ihren Schlüssel und Ihr Salt wiederherstellen.",
+  "settings_version": "Version {version}",
+  "help_note_hkpm_fingerprint": "Unter Ihrem öffentlichen Schlüssel wird ein kurzer Fingerabdruck angezeigt. Die App merkt sich, welchen Schlüssel Ihr Hardware-Schlüssel in diesem Browser geliefert hat, und warnt Sie, falls er einmal einen anderen liefert. Diese Prüfung gilt nur für den jeweiligen Browser: Sie kann zwei Geräte nicht vergleichen. Um zu prüfen, ob zwei Geräte denselben Schlüssel haben, vergleichen Sie den Fingerabdruck, den jedes Gerät anzeigt.",
+  "help_note_hkpm_forward_secrecy": "HKPM bietet keine Forward Secrecy. Zwei Kontakte verwenden untereinander immer denselben Schlüssel. Wird später der Hardware-Schlüssel oder Passkey einer der beiden Personen kompromittiert, können alle gespeicherten Nachrichten zwischen ihnen gelesen werden. Löschen Sie Nachrichten, die Sie nicht mehr brauchen.",
+  "help_warn_hkpm_safari_key": "Bekannte Browser-Einschränkung: In Safari kann ein USB- oder NFC-Sicherheitsschlüssel einen anderen öffentlichen Schlüssel liefern als derselbe Schlüssel in anderen Browsern, bis Apple die Korrektur für WebKit-Fehler 311099 veröffentlicht. Passkeys, die auf dem Gerät selbst gespeichert sind (Face ID oder Touch ID), sind nicht betroffen."
 }

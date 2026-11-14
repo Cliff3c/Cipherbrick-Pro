@@ -576,5 +576,18 @@
   "salt_generated": "Sale generato. Per decifrare, il tuo contatto ha bisogno dello stesso sale, oltre che della chiave.",
   "generate_passphrase_btn": "Frase segreta",
   "generate_failed": "Impossibile generare una chiave. Ricarica l'app e riprova.",
-  "qr_payload_too_long": "Questo messaggio è troppo lungo per un codice QR. Usa Payload o Copia per inviarlo come testo."
+  "qr_payload_too_long": "Questo messaggio è troppo lungo per un codice QR. Usa Payload o Copia per inviarlo come testo.",
+  "hk_key_changed_title": "La tua chiave pubblica è cambiata",
+  "hk_key_changed_body": "Questa chiave hardware ora fornisce una chiave pubblica diversa da quella dell'ultima volta che è stata usata su questo dispositivo. I contatti che hanno la tua vecchia chiave pubblica non possono raggiungerti con quella nuova, e i messaggi precedenti potrebbero non decifrarsi.",
+  "hk_key_changed_previous": "Impronta precedente:",
+  "hk_key_changed_new": "Nuova impronta:",
+  "hk_key_changed_accept": "Usa la nuova chiave",
+  "hk_key_changed_cancel": "Annulla",
+  "hk_key_changed_cancelled": "Attivazione annullata. La nuova chiave pubblica non è stata usata.",
+  "wizard_compare_fingerprints": "Prima di usare queste credenziali, confronta le impronte con il tuo contatto al telefono o di persona. Se le impronte non coincidono, una chiave pubblica è stata sostituita lungo il percorso e le credenziali non devono essere usate.",
+  "wizard_delete_key_file": "Se hai salvato le tue chiavi in un file (cipherbrick-keys.json), eliminalo al termine di questo scambio. Chiunque abbia quel file e la stringa di condivisione può recuperare la tua chiave e il tuo sale.",
+  "settings_version": "Versione {version}",
+  "help_note_hkpm_fingerprint": "Sotto la tua chiave pubblica è mostrata un'impronta breve. L'app ricorda quale chiave ha fornito la tua chiave hardware in questo browser e ti avvisa se un giorno ne fornisce una diversa. Il controllo vale per il singolo browser: non può confrontare due dispositivi. Per verificare che due dispositivi abbiano la stessa chiave, confronta l'impronta mostrata su ciascuno.",
+  "help_note_hkpm_forward_secrecy": "HKPM non offre la forward secrecy. Due contatti usano sempre la stessa chiave tra loro, quindi se in seguito la chiave hardware o la passkey di uno dei due viene compromessa, tutti i messaggi salvati tra loro possono essere letti. Elimina i messaggi che non ti servono più.",
+  "help_warn_hkpm_safari_key": "Limite noto del browser: in Safari una chiave di sicurezza USB o NFC può fornire una chiave pubblica diversa da quella che la stessa chiave fornisce in altri browser, finché Apple non pubblica la correzione del bug WebKit 311099. Le passkey conservate sul dispositivo stesso (Face ID o Touch ID) non sono interessate."
 }

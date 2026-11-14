@@ -372,21 +372,7 @@
       "ja": [],
       "zh-CN": []
     },
-    "awaitingWordingReview": [
-      "hk_key_changed_title",
-      "hk_key_changed_body",
-      "hk_key_changed_previous",
-      "hk_key_changed_new",
-      "hk_key_changed_accept",
-      "hk_key_changed_cancel",
-      "hk_key_changed_cancelled",
-      "wizard_compare_fingerprints",
-      "wizard_delete_key_file",
-      "settings_version",
-      "help_note_hkpm_fingerprint",
-      "help_note_hkpm_forward_secrecy",
-      "help_warn_hkpm_safari_key"
-    ],
+    "awaitingWordingReview": [],
     "fallbackOnly": [
       "hk_discovering_platform"
     ]
