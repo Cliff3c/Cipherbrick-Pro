@@ -447,7 +447,6 @@ export class HardwareKeyModule {
                 publicKey: {
                     challenge: this.crypto.getRandomValues(new Uint8Array(32)),
                     allowCredentials: [],
-                    authenticatorSelection: { authenticatorAttachment: 'platform' },
                     userVerification: 'preferred',
                     extensions: { prf: { eval: { first: HardwareKeyModule.#PRF_SALT } } },
                 },
