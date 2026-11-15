@@ -679,6 +679,31 @@ test('validation messages come from the language file', { skip }, async () => {
     assertNoPageErrors('showing validation messages');
 });
 
+test('Reset keeps the message label right for the mode and the language', { skip }, async () => {
+    const label = () => page.evaluate(`document.getElementById('inputLabel').textContent`);
+    const french = JSON.parse((await import('node:fs')).readFileSync(new URL('../lang/fr.json', import.meta.url), 'utf8'));
+    const setLanguage = async lang => {
+        await page.evaluate(`(() => { const select = document.getElementById('languageSelect'); select.value = ${JSON.stringify(lang)}; select.dispatchEvent(new Event('change')); })()`);
+        await page.waitFor(`app.currentLang === ${JSON.stringify(lang)} && document.documentElement.lang !== ''`, `the ${lang} strings`);
+        await page.waitFor(`app.i18nStrings.input_label_decrypt === ${JSON.stringify(lang === 'fr' ? french.input_label_decrypt : 'Encrypted Message:')}`, 'the language file');
+    };
+    await chooseMode('standard');
+    await setLanguage('fr');
+    await switchTo('decrypt');
+    await click('clearButton');
+    assert.equal(await label(), french.input_label_decrypt, 'decrypt mode, in French, after Reset');
+    await switchTo('encrypt');
+    await click('clearButton');
+    assert.equal(await label(), french.input_label_encrypt, 'encrypt mode, in French, after Reset');
+    await setLanguage('en');
+    assert.equal(await label(), 'Message to Encrypt:', 'and back in English');
+    await switchTo('decrypt');
+    await click('clearButton');
+    assert.equal(await label(), 'Encrypted Message:');
+    await switchTo('encrypt');
+    assertNoPageErrors('changing language and resetting');
+});
+
 // ── Clearing (item 5.7) ──────────────────────────────────────────────────────
 
 // Puts something secret in every place the app can hold one: the main form, the Payload

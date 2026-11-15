@@ -111,7 +111,6 @@ export class UIModule {
 
         document.getElementById("inputText").value = "";
         document.getElementById("outputText").value = "";
-        document.getElementById("inputLabel").textContent = "Message to Encrypt:";
 
         if (!suppressMessage) {
             this.showMessage(i18nStrings["form_cleared"] || "All form fields have been cleared.", "info");

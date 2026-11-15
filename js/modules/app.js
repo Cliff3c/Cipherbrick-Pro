@@ -579,15 +579,7 @@ export class CipherBrickApp {
             senderContainer.style.display = isOn && mode === 'decrypt' && hasSenderKey ? 'block' : 'none';
         }
 
-        // Update input label for HK mode
-        const inputLabel = document.getElementById('inputLabel');
-        if (isOn && inputLabel) {
-            if (mode === 'encrypt') {
-                inputLabel.textContent = this.i18nStrings.input_label_encrypt || 'Message to Encrypt:';
-            } else {
-                inputLabel.textContent = this.i18nStrings.hk_payload_label || 'Encrypted Payload (CBHK1)';
-            }
-        }
+        if (isOn) this.updateInputLabel();
 
         // Pre-fill recipient key from sessionStorage if available
         if (isOn && mode === 'encrypt') {
@@ -634,6 +626,7 @@ export class CipherBrickApp {
         // 1. The main form: key, salt, message, output, strength meter, QR picture.
         this.hasProcessed = false;
         UIModule.clearForm(true, false, this.i18nStrings);
+        this.updateInputLabel();
         UIModule.updateContextActions(this.currentMode, this.hasProcessed);
         UIModule.resetContextUI();
 
@@ -679,6 +672,19 @@ export class CipherBrickApp {
     showAppVersion() {
         const el = document.getElementById('appVersionText');
         if (el) el.textContent = (this.i18nStrings.settings_version || 'Version {version}').replace('{version}', APP_VERSION);
+    }
+
+    // The message box's label, in the current language, for the current mode and direction.
+    // data-i18n is set too, so a later language change translates it again.
+    updateInputLabel() {
+        const inputLabel = document.getElementById('inputLabel');
+        if (!inputLabel) return;
+        const key = this.currentMode === 'encrypt' ? 'input_label_encrypt'
+            : isHkpmMode() ? 'hk_payload_label'
+            : 'input_label_decrypt';
+        const english = { input_label_encrypt: 'Message to Encrypt:', input_label_decrypt: 'Encrypted Message:', hk_payload_label: 'Encrypted Payload (CBHK1)' };
+        inputLabel.textContent = this.i18nStrings[key] || english[key];
+        inputLabel.setAttribute('data-i18n', key);
     }
 
     // The bar that says a new version is ready (item 5.9).
@@ -793,19 +799,7 @@ export class CipherBrickApp {
             if (senderContainer) senderContainer.style.display = 'none';
         }
 
-        // Update the input label based on mode (skip if HK mode already set it via updateHardwareKeyUI)
-        if (!isHkpmMode()) {
-            const inputLabel = document.getElementById("inputLabel");
-            if (inputLabel) {
-                if (mode === 'encrypt') {
-                    inputLabel.textContent = this.i18nStrings.input_label_encrypt || "Message to Encrypt:";
-                    inputLabel.setAttribute('data-i18n', 'input_label_encrypt');
-                } else {
-                    inputLabel.textContent = this.i18nStrings.input_label_decrypt || "Encrypted Message:";
-                    inputLabel.setAttribute('data-i18n', 'input_label_decrypt');
-                }
-            }
-        }
+        this.updateInputLabel();
 
         // Ensure form fields are visible when switching modes
         const grp = document.getElementById('encryptFormFields');
