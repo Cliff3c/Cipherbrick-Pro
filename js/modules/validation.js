@@ -123,7 +123,7 @@ export class ValidationModule {
         }
 
         if (!salt || salt.trim().length === 0) {
-            return { isValid: false, error: 'Salt is required when not in Simple mode.', errorKey: 'validation_salt_required' };
+            return { isValid: false, error: 'Salt is required in Standard mode.', errorKey: 'validation_salt_required' };
         }
 
         return { isValid: true };

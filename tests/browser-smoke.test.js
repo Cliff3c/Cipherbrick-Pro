@@ -669,7 +669,7 @@ test('validation messages come from the language file', { skip }, async () => {
         return page.waitFor(`document.getElementById('messageBox').textContent`, 'a message');
     };
     assert.equal(await runEmpty('', 'salt', 'hi'), 'Key is required.');
-    assert.equal(await runEmpty(KEY, '', 'hi'), 'Salt is required when not in Simple mode.');
+    assert.equal(await runEmpty(KEY, '', 'hi'), 'Salt is required in Standard mode.');
     assert.equal(await runEmpty(KEY, SALT, ''), 'Message is required.');
     assert.equal(await runEmpty(KEY, SALT, 'x'.repeat(501)), 'Message exceeds the 500-character limit.');
     await page.evaluate(`app.i18nStrings.validation_key_required = 'TRANSLATED'; 1`);

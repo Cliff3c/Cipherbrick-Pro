@@ -21,27 +21,9 @@
       "ja": [],
       "zh-CN": []
     },
-    "awaitingWordingReview": [
-      "validation_key_required",
-      "validation_salt_required",
-      "validation_message_required",
-      "validation_ciphertext_required",
-      "validation_message_too_long",
-      "clipboard_clear_refused",
-      "update_ready",
-      "update_reload",
-      "help_warn_hkpm_reflection_replay"
-    ],
+    "awaitingWordingReview": [],
     "fallbackOnly": [],
-    "awaitingRetranslation": [
-      "help_enc_step3",
-      "help_enc_step4",
-      "help_note_strong_key",
-      "help_faq_a_key_strength",
-      "help_faq_a_reset",
-      "help_session_model_p2",
-      "help_note_qr_density"
-    ]
+    "awaitingRetranslation": []
   },
   "brokenImports": []
 }

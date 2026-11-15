@@ -369,7 +369,7 @@ export class I18nModule {
             "settings_rate_link": "Rate on Google Play",
             "settings_privacy_link": "Privacy",
             "mode_standard_desc": "Key + salt. Both are required for encryption.",
-            "mode_simple_desc": "Salt is auto-generated from your key. Only a key is needed.",
+            "mode_simple_desc": "A random salt is created and carried inside the message. Only a key is needed.",
             "mode_hkpm_desc": "Encryption requires a FIDO2 hardware security key (e.g. YubiKey).",
             "help_word": "Help",
 
@@ -406,7 +406,7 @@ export class I18nModule {
             "wizard_delete_key_file": "If you saved your keys to a file (cipherbrick-keys.json), delete it when this exchange is finished. Anyone who has that file and the share string can recover your key and salt.",
             "settings_version": "Version {version}",
             "validation_key_required": "Key is required.",
-            "validation_salt_required": "Salt is required when not in Simple mode.",
+            "validation_salt_required": "Salt is required in Standard mode.",
             "validation_message_required": "Message is required.",
             "validation_ciphertext_required": "Encrypted message is required.",
             "validation_message_too_long": "Message exceeds the 500-character limit.",
