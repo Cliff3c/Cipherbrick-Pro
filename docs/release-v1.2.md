@@ -1,36 +1,82 @@
 # Releasing v1.2
 
-For the person releasing v1.2. `main` is the live site at app.cipherbrick.com and the Android app wraps it, so a merge to `main` reaches every user at once. Nothing in this list has been done yet.
+For the person releasing v1.2. `main` is the live site at app.cipherbrick.com and the Android app wraps it, so a merge to `main` reaches every user at once. GitHub Pages builds only from `main` (root folder; confirmed in the repository's Pages settings on 2026-11-14), so pushing other branches changes nothing on the live site.
 
 ## 1. Release steps, in order
 
-1. **Approve the remaining English wording**, then have it translated: everything in `i18n.awaitingWordingReview` and `i18n.awaitingRetranslation` in `tests/fixtures/known-issues.json`. Both lists must be empty before release.
-2. **Remove the working files** `V1.2-PROGRESS.md`, `V1.2-PHASE4.md` and `V1.2-PHASE5.md` (one commit).
-3. **Push the branch** `release/v1.2` and open a pull request to `main`. The GitHub Actions run must pass, including the browser test (the first run on GitHub's machines).
-4. **Turn on private vulnerability reporting**, so the form that `SECURITY.md` points to works: repository Settings → Code security → Private vulnerability reporting → Enable.
-5. **Device testing** (section 2), against a copy of the branch served over HTTPS. Phones need HTTPS for the service worker, the clipboard and WebAuthn; `localhost` is the only exception. A temporary GitHub Pages site from a fork works. Hardware-key credentials belong to the domain, so on a test domain your keys register afresh and their fingerprints differ from app.cipherbrick.com. That is expected; compare fingerprints within one domain.
-6. **Merge** the pull request into `main`. The site updates within minutes; open copies show the "new version is ready" bar.
-7. **Check the live site** on one phone and one computer: it loads, Settings shows "Version 1.2", and a message from a v1.1 copy decrypts.
-8. **Tag and publish**: tag `v1.2` on the merge commit and publish the GitHub release (text in section 4).
-9. **Google Play**: the app wraps the website, so users get v1.2 without an app update. The "What's new" text (section 4) is only needed if a new app bundle is uploaded.
+Done: the English wording is approved and translated into all nine languages, the working files are removed, and the branch `release/v1.2` is pushed.
 
-## 2. Manual test checklist
+1. **Check the GitHub Actions run** for `release/v1.2` passed, including the browser test.
+2. **Turn on private vulnerability reporting**, so the form that `SECURITY.md` points to works: repository Settings → Code security → Private vulnerability reporting → Enable.
+3. **Set up staging and run the device checklist there** (sections 2 and 3). Everything not marked **(live)** can be tested on staging.
+4. **Open a pull request** from `release/v1.2` to `main`, and merge it. The site updates within minutes.
+5. **Right after merging, run the tests marked (live)**, with the rollback steps (section 6) at hand.
+6. **Tag and publish**: tag `v1.2` on the merge commit and publish the GitHub release (text in section 5).
+7. **Google Play**: the app wraps the website, so users get v1.2 without an app update. The "What's new" text (section 5) is only needed if a new app bundle is uploaded.
 
-The automated tests run in Chrome only. Everything below needs real devices.
+## 2. Staging: testing on real phones before merging
+
+Phones need HTTPS for the service worker, the clipboard and WebAuthn (only `localhost` is exempt), and the app must be served from the root of a domain: it uses absolute paths (`/js/script.js`, a service worker scoped to `/`, `start_url: "/"`), so a GitHub project page at `cliff3c.github.io/<repo>/` would not work.
+
+**Proposed: a second GitHub Pages site at `staging.cipherbrick.com`.** Same host, same headers and caching as production, a stable address, and nothing to install.
+
+One-time setup:
+
+1. DNS for cipherbrick.com: add `CNAME staging → cliff3c.github.io` (as `app` already is).
+2. Create a new public repository, for example `Cliff3c/cipherbrick-staging`, empty.
+3. Publish to it (commands below), then in its Settings → Pages: deploy from branch `main`, folder `/`; custom domain `staging.cipherbrick.com`; tick "Enforce HTTPS" once the certificate is issued (minutes to a few hours).
+
+Publishing a version to staging. The only difference from the release branch is the `CNAME` file, which must name the staging domain (with `app.cipherbrick.com` in it, GitHub would refuse the domain, which belongs to the production repository):
+
+```sh
+git remote add staging git@github.com:Cliff3c/cipherbrick-staging.git   # once
+git switch -c staging-publish release/v1.2       # or: git switch -c staging-publish v1.1
+echo staging.cipherbrick.com > CNAME
+git commit -am "Staging domain"
+git push --force staging staging-publish:main
+git switch release/v1.2 && git branch -D staging-publish
+```
+
+Suggested order, which also tests the update from v1.1:
+
+1. Publish **tag `v1.1`** to staging. On each phone, open staging.cipherbrick.com once, choose a mode in Settings, and encrypt a message in each mode; keep the strings.
+2. Publish **`release/v1.2`**. Reload: v1.2 starts (Settings shows "Version 1.2"), the chosen mode is kept, and the v1.1 strings decrypt.
+3. Run section 3, except the items marked **(live)**.
+4. For the new-version bar: with v1.2 open, publish again with only `VERSION` in `service-worker.js` changed (for example `v50-staging`). The bar appears and nothing reloads by itself.
+
+Things to know:
+
+- Staging is a separate origin: its service worker, saved settings and clipboard records do not touch app.cipherbrick.com on the same phone.
+- Hardware-key credentials belong to the domain. On staging every key and passkey registers afresh, with fingerprints that differ from app.cipherbrick.com. Compare fingerprints within one domain only.
+- The Android app from Google Play always opens app.cipherbrick.com; it cannot be pointed at staging. Use Chrome on the phone for staging.
+- The staging site is public, like the production site. It contains nothing that is not already in the public repository.
+
+## 3. Manual test checklist
+
+The automated tests run in Chrome only. Everything below needs real devices. Items marked **(live)** need app.cipherbrick.com itself, so they come right after the merge, with the rollback steps (section 6) ready; everything else can be done on staging first.
+
+### (live) Right after merging
+
+Before merging, on a phone and a computer where you already use HKPM on app.cipherbrick.com, activate your key in v1.1 and copy your full public key (the copy button beside it). Keep it for the first check.
+
+- [ ] **(live) Same hardware-key identity.** Activate the same hardware key and the same passkey on v1.2: the public key is identical to the one copied from v1.1, character for character, and no "Your public key has changed" warning appears. Then check that the fingerprint shown is the same on every device. If a key gives a different public key, stop and roll back.
+- [ ] **(live) The Android app from Google Play**: it opens v1.2 (Settings shows "Version 1.2"), Standard and Simple work, and HKPM works with a YubiKey over USB and over NFC (runs A6 and A7 of the HKPM script).
+- [ ] **(live) Update from a real v1.1 copy**: a phone or browser that had v1.1 cached shows v1.2 after a reload, keeps its mode setting, and still decrypts messages it received before.
+- [ ] **(live) Offline after the update**: on that phone, go offline and reload: the app and Help still open.
 
 ### Things only a device can show
 
 - [ ] **iPhone, Math Results on**: copy each of these out of the app and paste it into Messages, WhatsApp, Signal and Notes, then back into the app. Nothing must be added, and each must still decrypt or import: a Standard-mode message, a hardware-key message (`CBHK1:`), a Key Exchange share string (`CBKS1:`), a **public key** (ends in `=` or `==`) and a **Simple-mode message**. (If the public key or the Simple-mode message is altered, unpadded public-key output goes back on the roadmap.)
 - [ ] **Keyboards** on iPhone and Android: no autocorrect, capitals or spelling marks in the Payload box, the recipient-key fields, the wizard's key fields, or the message box in Decrypt mode. The message box in Encrypt mode still offers them.
 - [ ] **HKPM across devices**: a YubiKey on Android and a passkey on an iPhone send messages to each other, both ways.
-- [ ] **HKPM fingerprint**: the same hardware key shows the same fingerprint on every device and browser. Run the HKPM device test script below.
-- [ ] **v1.1 and v1.2 together**, both directions, in Standard, Simple and HKPM mode and with the Key Exchange wizard. A v1.1 copy: a device that has not opened the app since the update, or tag `v1.1` served locally.
+- [ ] **HKPM fingerprint**: the same hardware key shows the same fingerprint on every device and browser. Run the HKPM device test script below on staging; repeat the parts that matter to you on the live domain after merging (fingerprints differ between the two domains).
+- [ ] **v1.1 and v1.2 together**, both directions, in Standard, Simple and HKPM mode and with the Key Exchange wizard. On staging, use the v1.1-then-v1.2 order in section 2 (one phone kept on v1.1 by not reloading, or a second staging repository serving v1.1).
 - [ ] **QR codes from a screen**: scan version 19, 25 and 33 codes (500 characters of English, of Russian and of Japanese, in Standard mode) from a phone screen and from a laptop screen, with at least one iPhone and one Android phone. This decides whether the level-M threshold (409 bytes) stays.
 - [ ] **QR dialog**: Copy, Save and View work on iPhone and Android.
 - [ ] **Idle timeout** in HKPM and with the wizard open: after the timeout, everything is cleared (form, Payload box, hardware-key session, wizard keys). Also lock the phone past the timeout and come back: the screen is cleared at once.
 - [ ] **Clipboard on idle**: copy a key from the app and let the session time out: the clipboard is emptied. Copy something from another app afterwards and let it time out again: on a browser that may read the clipboard it is left alone. If the browser refuses (page not in front), the notice appears and the next tap clears it.
 - [ ] **Offline**: open the app once, go offline (airplane mode), reload: it works, the Passphrase button works, and Help opens.
-- [ ] **New-version bar**: with v1.1 open in a tab, deploy v1.2: the bar appears and nothing reloads by itself until Reload is pressed.
+- [ ] **New-version bar**: with v1.2 open on staging, publish a version with only the service worker `VERSION` changed: the bar appears and nothing reloads by itself until Reload is pressed. (A page still running v1.1 has no bar; it simply gets v1.2 on its next reload.)
 - [ ] **Two tabs**: change the mode in one tab; the other follows.
 - [ ] **All nine languages**: switch to each and look at the main screen, Settings, the wizard, HKPM and Help for leftover English and for text that does not fit.
 
@@ -47,6 +93,8 @@ The automated tests run in Chrome only. Everything below needs real devices.
 - [ ] New-version bar
 
 ### HKPM device test script
+
+Runs A6 and A7 use the installed Android app, which always opens app.cipherbrick.com: they are **(live)** tests. Everything else can run on staging first.
 
 Purpose: find out whether one credential ever produces two different HKPM public keys.
 
@@ -108,7 +156,7 @@ Needs a Safari that contains the fix for WebKit bug 311099 (Safari Technology Pr
 | … | | | | | | |
 
 
-## 3. Screenshots that no longer match
+## 4. Screenshots that no longer match
 
 In `img/help/`; the first three are also used in the README.
 
@@ -126,7 +174,7 @@ In `img/help/`; the first three are also used in the README.
 
 "Checked" means I looked at the image; the others are judged from their captions.
 
-## 4. Release notes (drafts)
+## 5. Release notes (drafts)
 
 ### GitHub release `v1.2`
 
@@ -150,7 +198,7 @@ In `img/help/`; the first three are also used in the README.
 
 > Messages and keys now survive copy and paste on iPhone. Make a random key, passphrase or salt with one tap. Clearer key strength rating. QR codes fit longer messages and look sharper. Hardware Key mode shows your key's fingerprint and warns if it changes. Better clearing when a session times out. Every screen translated into all 9 languages.
 
-## 5. Rolling back
+## 6. Rolling back
 
 v1.1 reads everything v1.2 writes, so going back loses no messages. Nothing v1.2 stores needs migrating back: the mode uses the same storage keys as v1.1, and the extra records v1.2 keeps (the hardware-key fingerprints) are ignored by v1.1.
 
@@ -160,3 +208,4 @@ v1.1 reads everything v1.2 writes, so going back loses no messages. Nothing v1.2
 4. On GitHub, edit the `v1.2` release: mark it as a pre-release (or delete it) so that `v1.1` shows as the latest. Keep the tag.
 5. Nothing is needed on Google Play: the app shows the website.
 6. To release again later, raise `VERSION` once more (for example `v52`).
+7. If the problem is a changed hardware-key public key, tell affected users not to hand out the new key: after the rollback their key gives the old one again. v1.2's record of their key stays in their browser and is harmless to v1.1; if they later return to v1.2 and see the "changed" warning, they should press Cancel.
