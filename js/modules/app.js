@@ -604,19 +604,6 @@ export class CipherBrickApp {
             const result = ValidationModule.calculateKeyStrength(key);
             UIModule.updateKeyStrengthUI(result, this.i18nStrings);
         });
-
-        // Clipboard permission warmer
-        const clipboardTimeoutInput = document.getElementById("clipboardTimeout");
-        if (clipboardTimeoutInput) {
-            clipboardTimeoutInput.addEventListener("change", () => {
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                    navigator.clipboard.writeText(" ").then(() => {
-                    }).catch(err => {
-                        console.warn("[Clipboard] Permission refresh failed:", err);
-                    });
-                }
-            });
-        }
     }
 
     // Clears everything that should not outlive a session. One routine, used by the

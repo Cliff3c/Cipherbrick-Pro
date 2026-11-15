@@ -570,6 +570,20 @@ test('on idle, the clipboard is cleared only if it may hold what the app copied,
     assert.ok(key);
 });
 
+test('changing the clipboard timeout in Settings writes nothing to the clipboard', { skip }, async () => {
+    await fakeClipboard({ readable: false, holds: 'something the user copied' });
+    await page.evaluate(`(() => {
+        const field = document.getElementById('clipboardTimeout');
+        field.value = '45';
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        field.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await new Promise(resolve => setTimeout(resolve, 300));
+    assert.deepEqual((await clip()).writes, [], 'v1.1 wrote a space here');
+    assert.equal((await clip()).holds, 'something the user copied');
+    await page.evaluate(`document.getElementById('clipboardTimeout').value = '30'; 1`);
+});
+
 test('a refused clear is reported, and retried on the next tap', { skip }, async () => {
     await fakeClipboard({ readable: false, holds: 'the key', refuse: true });
     await idleNow();
