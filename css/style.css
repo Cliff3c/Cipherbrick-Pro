@@ -584,3 +584,11 @@ a:focus-visible {
 #updateNotice:not(.d-none) {
     display: flex;
 }
+
+/* Key and salt fields: when the Generate and Copy buttons are hidden (Decrypt mode),
+   the field's last visible part gets the rounded right-hand corners. */
+.input-group.cb-generate-hidden > #toggleKeyVisibility,
+.input-group.cb-generate-hidden > #salt {
+    border-top-right-radius: var(--bs-border-radius);
+    border-bottom-right-radius: var(--bs-border-radius);
+}

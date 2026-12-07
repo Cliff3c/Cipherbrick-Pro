@@ -77,7 +77,7 @@ export class UIModule {
     // The salt field is hidden in Simple mode (the salt is random and travels inside the
     // message) and in HKPM (no salt at all).
     static updateSimpleModeUI() {
-        const saltField = document.getElementById("salt").parentElement;
+        const saltField = document.getElementById("saltFieldWrapper");
         saltField.style.display = getMode() === 'standard' ? "block" : "none";
     }
 

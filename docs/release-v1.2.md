@@ -162,7 +162,7 @@ In `img/help/`; the first three are also used in the README.
 
 | Screenshot | Used in | Matches v1.2? |
 |---|---|---|
-| `app-main.png` | README, Help | No: the key field now has Random key, Passphrase and Copy buttons under it, and the salt field Random salt and Copy (Encrypt mode). |
+| `app-main.png` | README, Help | No: the key field now has 🎲 (with a Random key / Passphrase menu) and 📋 buttons beside the 👁, and the salt field 🎲 and 📋 (Encrypt mode). |
 | `encrypt-filled.png` | Help | No: same buttons missing (checked). |
 | `encrypt-done.png` | README, Help | Probably not: if it shows the output text, it lacks the `CB2:` prefix (already out of date since v1.1). |
 | `qr-output.png` | Help | No: the code now fills the dialog's width with sharp squares, and the output behind it lacks `CB2:` (checked). |
@@ -183,7 +183,7 @@ In `img/help/`; the first three are also used in the README.
 > v1.2 changes no message format: v1.1 reads everything v1.2 writes, and v1.2 reads everything earlier versions wrote.
 >
 > - **Copy and paste that survives phones.** Messages and share strings no longer end in `=`, which iOS Math Results could treat as a sum. Pasted messages and keys are read even with extra spaces, line breaks, a lowercased label or text added at the end.
-> - **Generate a key with one tap.** Random key, Passphrase (six words from the EFF Large Wordlist) and Random salt buttons, each with Copy.
+> - **Generate a key with one tap.** A 🎲 beside the key offers Random key or Passphrase (six words from the EFF Large Wordlist), a 🎲 beside the salt makes a random salt, and 📋 copies either.
 > - **A strength meter that goes by length** and does not count common words, keyboard runs, years or repetition.
 > - **QR codes that fit longer messages** (500 characters of Russian or Japanese) and are drawn sharply. Fixed: QR codes for messages of about 100 characters, and the QR Copy button.
 > - **Hardware Key mode** shows your public key's fingerprint and warns if the same key ever gives a different public key in that browser.

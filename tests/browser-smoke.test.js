@@ -228,10 +228,31 @@ async function generatePassphraseAndCheck() {
     assert.match(result.message, /Key generated/);
 }
 
+// On a phone the whole Encrypt screen should fit, as it did in v1.1, so the Generate and
+// Copy controls sit inside the key and salt fields instead of on lines of their own.
+test('on a phone, the Generate and Copy controls add no lines, and have names', { skip }, async () => {
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 668, deviceScaleFactor: 2, mobile: true });
+    try {
+        await chooseMode('standard');
+        await switchTo('encrypt');
+        const layout = await page.evaluate(`(() => {
+            const top = id => Math.round(document.getElementById(id).getBoundingClientRect().top);
+            return { key: top('key'), keyMenu: top('generateKeyMenu'), keyCopy: top('copyKeyBtn'), salt: top('salt'), saltNew: top('generateSaltBtn'), saltCopy: top('copySaltBtn') };
+        })()`);
+        assert.deepEqual([layout.keyMenu, layout.keyCopy], [layout.key, layout.key], 'key controls on the key field\'s line');
+        assert.deepEqual([layout.saltNew, layout.saltCopy], [layout.salt, layout.salt], 'salt controls on the salt field\'s line');
+        const names = await page.evaluate(`['generateKeyMenu', 'generateSaltBtn', 'copyKeyBtn', 'copySaltBtn'].map(id => document.getElementById(id).getAttribute('aria-label'))`);
+        assert.deepEqual(names, ['Random key / Passphrase', 'Random salt', 'Copy', 'Copy']);
+        assertNoPageErrors('at phone width');
+    } finally {
+        await page.send('Emulation.clearDeviceMetricsOverride');
+    }
+});
+
 test('Generate buttons fill in a strong key and a salt that then encrypt and decrypt', { skip }, async () => {
     await chooseMode('standard');
     await switchTo('encrypt');
-    assert.deepEqual([await hidden('keyGenerateRow'), await hidden('saltGenerateRow')], [false, false], 'shown in encrypt mode');
+    assert.deepEqual([await hidden('generateKeyMenu'), await hidden('generateSaltBtn')], [false, false], 'shown in encrypt mode');
 
     await click('generateKeyBtn');
     const afterKey = await keyAndSalt();
@@ -257,7 +278,7 @@ test('Generate buttons fill in a strong key and a salt that then encrypt and dec
     await switchTo('decrypt');
     const afterSwitch = await keyAndSalt();
     assert.deepEqual([afterSwitch.key, afterSwitch.salt, afterSwitch.keyShown], ['', '', false], 'changing mode empties the form and hides the key field again');
-    assert.deepEqual([await hidden('keyGenerateRow'), await hidden('saltGenerateRow')], [true, true], 'hidden in decrypt mode');
+    assert.deepEqual([await hidden('generateKeyMenu'), await hidden('generateSaltBtn')], [true, true], 'hidden in decrypt mode');
     await page.evaluate(`document.getElementById('key').value = ${JSON.stringify(key)}; document.getElementById('salt').value = ${JSON.stringify(salt)}; 1`);
     assert.equal(await runWithCurrentKey(ciphertext), MESSAGE);
 
@@ -272,7 +293,7 @@ test('Generate buttons fill in a strong key and a salt that then encrypt and dec
     // Simple mode has no salt, so no salt buttons; the key buttons stay.
     await chooseMode('simple');
     await switchTo('encrypt');
-    assert.deepEqual([await hidden('keyGenerateRow'), await hidden('saltGenerateRow')], [false, true], 'Simple mode');
+    assert.deepEqual([await hidden('generateKeyMenu'), await hidden('generateSaltBtn')], [false, true], 'Simple mode');
     await chooseMode('standard');
     assertNoPageErrors('using the Generate buttons');
 });

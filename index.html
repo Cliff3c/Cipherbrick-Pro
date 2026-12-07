@@ -188,12 +188,14 @@
                 title="Toggle key visibility">
                 <span id="keyVisibilityIcon">👁️</span>
               </button>
-            </div>
-            <!-- Shown in encrypt mode only (app.js setGenerateControlsVisible) -->
-            <div class="d-flex flex-wrap gap-2 mt-2" id="keyGenerateRow">
-              <button class="btn btn-sm btn-outline-secondary" type="button" id="generateKeyBtn" data-i18n="generate_key_btn">🎲 Random key</button>
-              <button class="btn btn-sm btn-outline-secondary" type="button" id="generatePassphraseBtn" data-i18n="generate_passphrase_btn">📝 Passphrase</button>
-              <button class="btn btn-sm btn-outline-secondary" type="button" id="copyKeyBtn" data-i18n="copy">📋 Copy</button>
+              <!-- Generate and Copy: encrypt mode only (app.js setGenerateControlsVisible); names set by app.js labelIconButtons -->
+              <button class="btn btn-outline-secondary dropdown-toggle cb-generate-control" type="button" id="generateKeyMenu"
+                data-bs-toggle="dropdown" aria-expanded="false">🎲</button>
+              <ul class="dropdown-menu dropdown-menu-end cb-generate-control">
+                <li><button class="dropdown-item" type="button" id="generateKeyBtn" data-i18n="generate_key_btn">🎲 Random key</button></li>
+                <li><button class="dropdown-item" type="button" id="generatePassphraseBtn" data-i18n="generate_passphrase_btn">📝 Passphrase</button></li>
+              </ul>
+              <button class="btn btn-outline-secondary cb-generate-control" type="button" id="copyKeyBtn">📋</button>
             </div>
             <div id="keyStrengthWrapper" class="mt-2">
               <div id="keyStrengthLabel" class="small text-muted">
@@ -209,11 +211,11 @@
 
           <div class="mb-3" id="saltFieldWrapper">
             <label class="form-label" data-i18n="salt_label" for="salt">🧂Salt:</label>
-            <input class="form-control" data-i18n-placeholder="placeholder.salt" id="salt" placeholder="Enter salt"
-              type="text" autocapitalize="none" autocorrect="off" />
-            <div class="d-flex flex-wrap gap-2 mt-2" id="saltGenerateRow">
-              <button class="btn btn-sm btn-outline-secondary" type="button" id="generateSaltBtn" data-i18n="generate_salt_btn">🎲 Random salt</button>
-              <button class="btn btn-sm btn-outline-secondary" type="button" id="copySaltBtn" data-i18n="copy">📋 Copy</button>
+            <div class="input-group">
+              <input class="form-control" data-i18n-placeholder="placeholder.salt" id="salt" placeholder="Enter salt"
+                type="text" autocapitalize="none" autocorrect="off" />
+              <button class="btn btn-outline-secondary cb-generate-control" type="button" id="generateSaltBtn">🎲</button>
+              <button class="btn btn-outline-secondary cb-generate-control" type="button" id="copySaltBtn">📋</button>
             </div>
           </div>
         </div>

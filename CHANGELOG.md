@@ -13,7 +13,7 @@ v1.2 changes no message format. Copies of v1.1 read everything v1.2 writes, and 
 ### Keys
 
 - The strength meter rates keys by length, discounting predictable parts (common words, keyboard runs, years, repeated characters and repeated sequences). `password123` and `Summer2024!` are Weak; a long passphrase is Strong.
-- New buttons under the key and salt fields: **Random key** (32 characters), **Passphrase** (six random words from the EFF Large Wordlist) and **Random salt**, each with a **Copy** button. A generated key stays visible for 30 seconds.
+- Generate and Copy buttons inside the key and salt fields: the 🎲 beside the key offers **Random key** (32 characters) or **Passphrase** (six random words from the EFF Large Wordlist), the 🎲 beside the salt makes a **Random salt**, and 📋 copies either. A generated key stays visible for 30 seconds. They sit in the fields, so the screen is no taller than before.
 
 ### QR codes
 
