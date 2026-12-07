@@ -152,3 +152,13 @@ test('translated Help text uses that language\'s own names for buttons and field
         }
     }
 });
+
+// The English word "payload" (and bare button names in running text) must not appear in a
+// translation: every language names the Payload button and the concept in its own words.
+test('translations do not use the English words payload, Run or Reset', () => {
+    for (const lang of LANGUAGES.filter(l => l !== 'en')) {
+        for (const [key, value] of Object.entries(readJson(`lang/${lang}.json`))) {
+            assert.doesNotMatch(value.replace(/<strong>[^<]*<\/strong>/g, ''), /\b(payload|Payload|Run|Reset)\b/, `${lang}.json "${key}"`);
+        }
+    }
+});
