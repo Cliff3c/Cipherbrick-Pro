@@ -129,3 +129,26 @@ test('the app version is a plain release number', async () => {
     assert.match(read('js/modules/app.js'), /showAppVersion\(\)/);
     assert.match(read('index.html'), /id="appVersionText"/);
 });
+
+// Help text must name buttons and fields the way the app labels them in that language
+// (v1.2: the Help pages of 8 languages still said "Copy", "Run", "Audio"… in English).
+test('translated Help text uses that language\'s own names for buttons and fields', () => {
+    const MAP = { Copy: 'btn_copy', QR: 'btn_qr', Payload: 'btn_payload', Audio: 'btn_audio', Run: 'run', Decrypt: 'mode_decrypt', Encrypt: 'mode_encrypt',
+        Key: 'key_label', Salt: 'salt_label', 'Import Existing Keys': 'wizard_import_keys', 'Activate Hardware Key': 'hk_activate_key',
+        'Enable Key Exchange Tools': 'settings_keyexchange_toggle', 'Generate New Keys': 'wizard_generate_keys', 'Create Share String': 'wizard_create_share_string',
+        'Decrypt Share String': 'wizard_decrypt_share_string', 'Download Keys': 'wizard_download_keys', 'Manage Keys': 'wizard_manage_keys',
+        'HKPM (Hardware Key)': 'mode_hkpm_full', 'Random key': 'generate_key_btn', 'Random salt': 'generate_salt_btn', Passphrase: 'generate_passphrase_btn',
+        Normal: 'help_tbl_proto_normal' };
+    const clean = s => s.replace(/^[^\p{L}\p{N}(]+/u, '').replace(/[:：]\s*$/, '').trim();
+    for (const lang of LANGUAGES.filter(l => l !== 'en')) {
+        const strings = readJson(`lang/${lang}.json`);
+        for (const [key, value] of Object.entries(strings)) {
+            if (!key.startsWith('help_')) continue;
+            for (const [, term] of value.matchAll(/<strong>([^<]+)<\/strong>/g)) {
+                if (term in MAP && clean(strings[MAP[term]]) !== term) {
+                    assert.fail(`${lang}.json "${key}" says <strong>${term}</strong>, but the app labels it "${clean(strings[MAP[term]])}"`);
+                }
+            }
+        }
+    }
+});

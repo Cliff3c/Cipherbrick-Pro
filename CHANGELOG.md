@@ -35,7 +35,7 @@ v1.2 changes no message format. Copies of v1.1 read everything v1.2 writes, and 
 - The Key Exchange wizard reminds you to compare fingerprints with your contact and to delete a saved key file.
 - When a new version is ready, a bar offers to reload. The app never reloads by itself.
 - Settings shows the app's version.
-- All nine languages now cover the whole interface, including Hardware Key mode, which was in English everywhere.
+- All nine languages now cover the whole interface, including Hardware Key mode, which was in English everywhere. Mode names, the Key Exchange wizard's file import and several warnings that were still in English are translated, and the Help pages name every button the way the app labels it in that language.
 - Fixed: the app could not start offline after a single visit, and the Help page never opened offline.
 - Fixed: a second tab could use a different mode from the one shown after the mode was changed in another tab.
 - Removed code left over from the former native app and from features that no longer exist.

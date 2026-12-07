@@ -468,7 +468,7 @@
   <div class="help-header">
     <div class="container d-flex align-items-center justify-content-between">
       <div class="d-flex align-items-center gap-3">
-        <a href="index.html" class="back-link">&#8592; App</a>
+        <a href="index.html" class="back-link" data-i18n="help_back_to_app">&#8592; App</a>
         <span style="color:#333;">|</span>
         <span class="help-page-title"><img src="img/logo.png" alt="CipherBrick Pro logo" style="height:1.75rem;width:1.75rem;vertical-align:middle;margin-right:0.25rem;">CipherBrick<span style="font-size:0.65em;opacity:0.6;margin-left:2px;">Pro</span> &nbsp;<span data-i18n="help_word">Help</span></span>
       </div>
@@ -564,8 +564,8 @@
           <ol class="step-list">
             <li data-i18n="help_enc_step1">Open CipherBrick Pro. The Encrypt tab is active by default.</li>
             <li data-i18n="help_enc_step2">Type your message in the input box (up to 500 characters).</li>
-            <li data-i18n-html="help_enc_step3">Enter a <strong>Key</strong>: your secret password. Keep this private. A strength meter below the field updates as you type. Or press <strong>Random key</strong> or <strong>Passphrase</strong> to have the app make one.</li>
-            <li data-i18n-html="help_enc_step4">Enter a <strong>Salt</strong>: any text you like (e.g., <code>river77</code>), or press <strong>Random salt</strong>. Both sides need the same value; the salt itself is not secret.</li>
+            <li data-i18n-html="help_enc_step3">Enter a <strong>Key</strong>: your secret password. Keep this private. A strength meter below the field updates as you type. Or press <strong>🎲</strong> beside the field and choose <strong>Random key</strong> or <strong>Passphrase</strong>.</li>
+            <li data-i18n-html="help_enc_step4">Enter a <strong>Salt</strong>: any text you like (e.g., <code>river77</code>), or press <strong>🎲</strong> beside the field for a random one. Both sides need the same value; the salt itself is not secret.</li>
             <li data-i18n-html="help_enc_step5">Press <strong>Run</strong>. Your encrypted output appears below.</li>
             <li data-i18n-html="help_enc_step6">Press <strong>Copy</strong>, <strong>QR</strong>, <strong>Payload</strong>, or <strong>Audio</strong> to share it.</li>
           </ol>
@@ -605,7 +605,7 @@
 
             <!-- AES box -->
             <rect x="346" y="38" width="130" height="40" rx="6" fill="#252525" stroke="#c4b428" stroke-width="1.5"/>
-            <text x="411" y="54" text-anchor="middle" font-size="9" fill="#c4b428" font-family="Helvetica Neue,Arial,sans-serif">authenticated encryption</text>
+            <text x="411" y="54" text-anchor="middle" font-size="9" fill="#c4b428" font-family="Helvetica Neue,Arial,sans-serif" data-i18n="help_svg_authenticated_encryption">authenticated encryption</text>
             <text x="411" y="69" text-anchor="middle" font-size="10.5" fill="#c4b428" font-family="Helvetica Neue,Arial,sans-serif" font-weight="bold">AES-256-GCM</text>
 
             <!-- Arrow to output -->
@@ -614,7 +614,7 @@
             <!-- Output box -->
             <rect x="530" y="38" width="86" height="40" rx="6" fill="#1e3a2a" stroke="#28a745" stroke-width="1.5"/>
             <text x="573" y="54" text-anchor="middle" font-size="9" fill="#75b798" font-family="Helvetica Neue,Arial,sans-serif" data-i18n="help_svg_output">output</text>
-            <text x="573" y="69" text-anchor="middle" font-size="10.5" fill="#75b798" font-family="Helvetica Neue,Arial,sans-serif" font-weight="bold">Ciphertext</text>
+            <text x="573" y="69" text-anchor="middle" font-size="10.5" fill="#75b798" font-family="Helvetica Neue,Arial,sans-serif" font-weight="bold" data-i18n="help_svg_ciphertext">Ciphertext</text>
 
             <defs>
               <marker id="arr" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto">
@@ -648,12 +648,12 @@
             </thead>
             <tbody>
               <tr>
-                <td><span class="mode-badge">Standard</span></td>
+                <td><span class="mode-badge" data-i18n="mode_standard">Standard</span></td>
                 <td data-i18n="help_tbl_standard_need">Key + Salt</td>
                 <td data-i18n="help_tbl_standard_best">Full control, any use case</td>
               </tr>
               <tr>
-                <td><span class="mode-badge">Simple</span></td>
+                <td><span class="mode-badge" data-i18n="mode_simple">Simple</span></td>
                 <td data-i18n="help_tbl_simple_need">Key only</td>
                 <td data-i18n="help_tbl_simple_best">Quick encryption, one value to share</td>
               </tr>
@@ -694,12 +694,12 @@
 
             <!-- Arrow down + PRF label -->
             <line x1="280" y1="39" x2="280" y2="53" stroke="#555" stroke-width="1.5" marker-end="url(#hkpm-dn)"/>
-            <text x="292" y="49" font-size="7.5" fill="#555" font-family="Helvetica Neue,Arial,sans-serif">PRF extension</text>
+            <text x="292" y="49" font-size="7.5" fill="#555" font-family="Helvetica Neue,Arial,sans-serif" data-i18n="help_svg_prf_extension">PRF extension</text>
 
             <!-- Key Pair box -->
             <rect x="170" y="55" width="220" height="29" rx="6" fill="#1a1a1a" stroke="#c4b428" stroke-width="1.5"/>
             <text x="280" y="66" text-anchor="middle" font-size="8" fill="#8a7d1e" font-family="Helvetica Neue,Arial,sans-serif" data-i18n="help_svg_stable_identity">stable identity</text>
-            <text x="280" y="77" text-anchor="middle" font-size="10.5" fill="#c4b428" font-family="Helvetica Neue,Arial,sans-serif" font-weight="bold">P-256 Key Pair</text>
+            <text x="280" y="77" text-anchor="middle" font-size="10.5" fill="#c4b428" font-family="Helvetica Neue,Arial,sans-serif" font-weight="bold" data-i18n="help_svg_key_pair">P-256 Key Pair</text>
 
             <!-- Forking lines to Public / Private boxes -->
             <path d="M 225,84 L 140,105" fill="none" stroke="#555" stroke-width="1.5"/>
@@ -761,30 +761,30 @@
             <text x="92" y="20" text-anchor="middle" font-size="11" fill="#ddd" font-family="Helvetica Neue,Arial,sans-serif" font-weight="bold">Alice</text>
             <rect x="13" y="25" width="159" height="24" rx="4" fill="#252525" stroke="#383838" stroke-width="1"/>
             <text x="92" y="33" text-anchor="middle" font-size="7.5" fill="#555" font-family="Helvetica Neue,Arial,sans-serif" data-i18n="help_svg_keep_secret">keep secret</text>
-            <text x="92" y="44" text-anchor="middle" font-size="9.5" fill="#777" font-family="Helvetica Neue,Arial,sans-serif">Private Key A</text>
+            <text x="92" y="44" text-anchor="middle" font-size="9.5" fill="#777" font-family="Helvetica Neue,Arial,sans-serif"><tspan data-i18n="help_svg_private_key">Private Key</tspan> A</text>
             <rect x="13" y="53" width="159" height="24" rx="4" fill="#252525" stroke="#c4b428" stroke-width="1" stroke-dasharray="4,2"/>
             <text x="92" y="61" text-anchor="middle" font-size="7.5" fill="#8a7d1e" font-family="Helvetica Neue,Arial,sans-serif" data-i18n="help_svg_share_openly">share openly</text>
-            <text x="92" y="72" text-anchor="middle" font-size="9.5" fill="#c4b428" font-family="Helvetica Neue,Arial,sans-serif">Public Key A</text>
+            <text x="92" y="72" text-anchor="middle" font-size="9.5" fill="#c4b428" font-family="Helvetica Neue,Arial,sans-serif"><tspan data-i18n="help_svg_public_key">Public Key</tspan> A</text>
 
             <!-- Bob column -->
             <rect x="380" y="5" width="175" height="84" rx="6" fill="#1a1a1a" stroke="#383838" stroke-width="1.5"/>
             <text x="467" y="20" text-anchor="middle" font-size="11" fill="#ddd" font-family="Helvetica Neue,Arial,sans-serif" font-weight="bold">Bob</text>
             <rect x="388" y="25" width="159" height="24" rx="4" fill="#252525" stroke="#383838" stroke-width="1"/>
             <text x="467" y="33" text-anchor="middle" font-size="7.5" fill="#555" font-family="Helvetica Neue,Arial,sans-serif" data-i18n="help_svg_keep_secret">keep secret</text>
-            <text x="467" y="44" text-anchor="middle" font-size="9.5" fill="#777" font-family="Helvetica Neue,Arial,sans-serif">Private Key B</text>
+            <text x="467" y="44" text-anchor="middle" font-size="9.5" fill="#777" font-family="Helvetica Neue,Arial,sans-serif"><tspan data-i18n="help_svg_private_key">Private Key</tspan> B</text>
             <rect x="388" y="53" width="159" height="24" rx="4" fill="#252525" stroke="#c4b428" stroke-width="1" stroke-dasharray="4,2"/>
             <text x="467" y="61" text-anchor="middle" font-size="7.5" fill="#8a7d1e" font-family="Helvetica Neue,Arial,sans-serif" data-i18n="help_svg_share_openly">share openly</text>
-            <text x="467" y="72" text-anchor="middle" font-size="9.5" fill="#c4b428" font-family="Helvetica Neue,Arial,sans-serif">Public Key B</text>
+            <text x="467" y="72" text-anchor="middle" font-size="9.5" fill="#c4b428" font-family="Helvetica Neue,Arial,sans-serif"><tspan data-i18n="help_svg_public_key">Public Key</tspan> B</text>
 
             <!-- Exchange arrows in middle zone -->
             <!-- Public Key A → Bob -->
             <line x1="180" y1="62" x2="372" y2="62" stroke="#c4b428" stroke-width="1.2" stroke-dasharray="5,3"/>
             <polygon points="372,58 380,62 372,66" fill="#c4b428"/>
-            <text x="280" y="58" text-anchor="middle" font-size="8" fill="#8a7d1e" font-family="Helvetica Neue,Arial,sans-serif">Public Key A</text>
+            <text x="280" y="58" text-anchor="middle" font-size="8" fill="#8a7d1e" font-family="Helvetica Neue,Arial,sans-serif"><tspan data-i18n="help_svg_public_key">Public Key</tspan> A</text>
             <!-- Public Key B → Alice -->
             <line x1="188" y1="74" x2="380" y2="74" stroke="#c4b428" stroke-width="1.2" stroke-dasharray="5,3"/>
             <polygon points="188,70 180,74 188,78" fill="#c4b428"/>
-            <text x="280" y="84" text-anchor="middle" font-size="8" fill="#8a7d1e" font-family="Helvetica Neue,Arial,sans-serif">Public Key B</text>
+            <text x="280" y="84" text-anchor="middle" font-size="8" fill="#8a7d1e" font-family="Helvetica Neue,Arial,sans-serif"><tspan data-i18n="help_svg_public_key">Public Key</tspan> B</text>
 
             <!-- Converging paths to shared secret -->
             <path d="M 92,89 L 92,112 L 196,127" fill="none" stroke="#444" stroke-width="1.5"/>
@@ -1035,7 +1035,7 @@
 
           <div class="faq-item">
             <div class="faq-q" data-i18n="help_faq_q_key_strength">Why does key strength matter so much?</div>
-            <p class="faq-a" data-i18n="help_faq_a_key_strength">The key derivation step (PBKDF2) slows down guessing attacks, but it cannot rescue a guessable key. AES-256-GCM itself is unbreakable, but if an attacker can guess your key, the encryption offers no protection. That is why the app shows a strength rating and asks for confirmation before encrypting with a weak key. Press Random key or Passphrase under the key field for a key made from random choices, or use the Key Exchange Wizard to agree on a key without choosing one.</p>
+            <p class="faq-a" data-i18n="help_faq_a_key_strength">The key derivation step (PBKDF2) slows down guessing attacks, but it cannot rescue a guessable key. AES-256-GCM itself is unbreakable, but if an attacker can guess your key, the encryption offers no protection. That is why the app shows a strength rating and asks for confirmation before encrypting with a weak key. Press 🎲 beside the key field and choose Random key or Passphrase for a key made from random choices, or use the Key Exchange Wizard to agree on a key without choosing one.</p>
           </div>
         </div>
 
@@ -1043,7 +1043,7 @@
           CipherBrick Pro &nbsp;&middot;&nbsp; <a href="index.html">&#8592; Back to app</a>
         </div>
         <div class="help-footer" style="margin-top:0.5rem;">
-          ☕ <a href="https://ko-fi.com/cliff3c" target="_blank" rel="noopener">Support on Ko-fi</a>
+          ☕ <a href="https://ko-fi.com/cliff3c" target="_blank" rel="noopener" data-i18n="help_support_kofi">Support on Ko-fi</a>
           &nbsp;&middot;&nbsp;
           🤍 <a href="https://github.com/sponsors/Cliff3c" target="_blank" rel="noopener">GitHub Sponsors</a>
         </div>
