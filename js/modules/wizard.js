@@ -1,6 +1,8 @@
 // /js/modules/wizard.js
 import { UIModule } from './ui.js';
 import { ClipboardModule } from './clipboard.js';
+import { stripPadding, base64Candidates, base64ToBinaryString } from './base64.js';
+import { generateRandomString, generateStrongKey } from './random.js';
 
 export class WizardModule {
     constructor(app) {
@@ -149,10 +151,6 @@ export class WizardModule {
         });
 
         // Back from export
-        document.getElementById('backToOptions')?.addEventListener('click', () => {
-            this.hideExportSection();
-        });
-
         // Copy generated keys
         document.getElementById('copyGeneratedPrivateKey')?.addEventListener('click', async () => {
             const privKeyEl = document.getElementById('generatedPrivateKey');
@@ -237,13 +235,6 @@ export class WizardModule {
         });
 
         // Copy share string
-        document.getElementById('copyShareString')?.addEventListener('click', async () => {
-            const shareStringEl = document.getElementById('finalShareString');
-            if (shareStringEl?.value) {
-                await this.copyToClipboard(shareStringEl.value, this.i18n.wizard_sharestring_copied || 'Share string copied! Send this to the recipient.');
-            }
-        });
-
         // Decrypt share string
         document.getElementById('decryptShareString')?.addEventListener('click', async () => {
             await this.handleDecryptShareString();
@@ -409,12 +400,14 @@ export class WizardModule {
                 return;
             }
 
-            const privateKey = await this.app.keyx.importPrivateKeyPkcs8(privKeyB64);
-            const publicKey = await this.app.keyx.importPublicKeyAuto(pubKeyB64);
+            const privateKey = await this.app.keyx.readPrivateKeyPkcs8(privKeyB64);
+            const publicKey = await this.app.keyx.readPublicKey(pubKeyB64);
 
-            this.state.keyPair = { privateKey, publicKey };
-            this.state.publicKeyB64 = pubKeyB64;
-            this.state.privateKeyB64 = privKeyB64;
+            // Keep the clean base64, not the pasted text: the public key is embedded in every
+            // share string, and both are written to the exported key file.
+            this.state.keyPair = { privateKey: privateKey.key, publicKey: publicKey.key };
+            this.state.publicKeyB64 = publicKey.base64;
+            this.state.privateKeyB64 = privateKey.base64;
 
             this.hideImportSection();
             this.saveKeysToSession();
@@ -439,6 +432,28 @@ export class WizardModule {
         const importPubKeyEl = document.getElementById('importPublicKey');
         if (importPrivKeyEl) importPrivKeyEl.value = '';
         if (importPubKeyEl) importPubKeyEl.value = '';
+    }
+
+    // Forgets everything secret the wizard holds: the key pair (in memory and in
+    // sessionStorage), the key and salt it generated or received, the share string, and
+    // every field that shows any of them. Part of CipherBrickApp.clearSensitiveState().
+    clearSecrets() {
+        this.clearAllKeys();
+        this.state.aesKey = '';
+        this.state.salt = '';
+        this.state.shareString = '';
+        this.state.currentFlow = null;
+
+        this.resetExchangeUI();
+        ['generatedPrivateKey', 'generatedPublicKey', 'currentPublicKey', 'exchangePublicKey', 'dialogPublicKey',
+         'senderAESKey', 'senderSalt'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        ['generatedPublicKeyFingerprint', 'exchangePublicKeyFingerprint'].forEach(id => {
+            document.getElementById(id)?.classList.add('d-none');
+        });
+        this.updateKeyStatus();
     }
 
     downloadKeyPair() {
@@ -501,7 +516,8 @@ export class WizardModule {
 
             const payload = JSON.stringify({ key: aesKey, salt: salt });
             const encryptedPayload = await this.encryptWithSharedSecret(payload, sharedSecret);
-            const shareString = `CBKS1:${btoa(JSON.stringify({ version: 'CBKS1', senderPublicKey: this.state.publicKeyB64, encrypted: encryptedPayload }))}`;
+            const envelope = JSON.stringify({ version: 'CBKS1', senderPublicKey: this.state.publicKeyB64, encrypted: encryptedPayload });
+            const shareString = `CBKS1:${stripPadding(btoa(envelope))}`; // no "=" padding, see base64.js
 
             this.state.shareString = shareString;
 
@@ -530,37 +546,40 @@ export class WizardModule {
         }
     }
 
+    // Reads a pasted CBKS1 share string; returns its envelope, or null if it is not one.
+    // Tolerates what copying and pasting does to it: a lowercased label, surrounding
+    // whitespace, missing "=" padding, line wrapping, and text added after the string
+    // (see base64Candidates).
+    parseShareString(shareString) {
+        const text = String(shareString).trim();
+        if (!/^CBKS1:/i.test(text)) return null;
+        for (const candidate of base64Candidates(text.slice(6))) {
+            try {
+                const parsed = JSON.parse(base64ToBinaryString(candidate));
+                if (parsed.senderPublicKey && parsed.encrypted) return parsed;
+            } catch { /* not this reading; try the next */ }
+        }
+        return null;
+    }
+
     async handleDecryptShareString() {
         try {
             const shareStringEl = document.getElementById('receivedShareString');
-            const rawShare = shareStringEl?.value.trim() || '';
-            const shareString = rawShare.slice(0, 6).toUpperCase() + rawShare.slice(6);
+            const shareString = shareStringEl?.value.trim() || '';
 
             if (!shareString) {
                 this.showError(this.i18n.wizard_paste_share_string_received || 'Please paste the share string you received');
                 return;
             }
 
-            if (!shareString.startsWith('CBKS1:')) {
-                this.showError(this.i18n.wizard_invalid_share_format || 'Invalid share string format');
-                return;
-            }
-
-            let parsed;
-            try {
-                parsed = JSON.parse(atob(shareString.substring(6)));
-            } catch {
+            const parsed = this.parseShareString(shareString);
+            if (!parsed) {
                 this.showError(this.i18n.wizard_invalid_share_format || 'Invalid share string format');
                 return;
             }
 
             const senderPubB64 = parsed.senderPublicKey;
             const encryptedPayload = parsed.encrypted;
-
-            if (!senderPubB64 || !encryptedPayload) {
-                this.showError(this.i18n.wizard_invalid_share_format || 'Invalid share string format');
-                return;
-            }
 
             const senderPublicKey = await this.app.keyx.importPublicKeyAuto(senderPubB64);
             const sharedSecret = await this.app.keyx.deriveSharedSecret(this.state.keyPair.privateKey, senderPublicKey);
@@ -892,17 +911,9 @@ export class WizardModule {
     }
 
     async #computeFingerprint(input) {
-        let rawBytes;
-        if (input instanceof CryptoKey) {
-            rawBytes = await crypto.subtle.exportKey('raw', input);
-        } else {
-            // Normalize via import→export raw so raw and SPKI base64 produce the same fingerprint
-            const imported = await this.app.keyx.importPublicKeyAuto(input);
-            rawBytes = await crypto.subtle.exportKey('raw', imported);
-        }
-        const hash = await crypto.subtle.digest('SHA-256', rawBytes);
-        const hex = Array.from(new Uint8Array(hash)).slice(0, 8).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
-        return hex.match(/.{4}/g).join(' ');
+        // A pasted key is imported first, so raw and SPKI base64 give the same fingerprint.
+        const key = input instanceof CryptoKey ? input : await this.app.keyx.importPublicKeyAuto(input);
+        return this.app.keyx.constructor.formatFingerprint(await this.app.keyx.publicKeyHash(key));
     }
 
     async #showFingerprint(input, containerId, valueId) {
@@ -915,39 +926,13 @@ export class WizardModule {
         } catch { container.classList.add('d-none'); }
     }
 
-    #unbiasedPick(charset) {
-        const max = 256 - (256 % charset.length);
-        let byte;
-        do { byte = crypto.getRandomValues(new Uint8Array(1))[0]; } while (byte >= max);
-        return charset[byte % charset.length];
-    }
-
+    // Key and salt generation lives in random.js, shared with the main form's Generate buttons.
     generateRandomString(length) {
-        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-        return Array.from({ length }, () => this.#unbiasedPick(chars)).join('');
+        return generateRandomString(length);
     }
 
     generateStrongKey(length) {
-        const lower   = 'abcdefghijklmnopqrstuvwxyz';
-        const upper   = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-        const digits  = '0123456789';
-        const symbols = '!@#$%^&*-_+';
-        const all     = lower + upper + digits + symbols;
-
-        // Guarantee at least one character from each category
-        const pick = (charset) => this.#unbiasedPick(charset);
-        const required = [pick(lower), pick(upper), pick(digits), pick(symbols)];
-
-        const remaining = Array.from({ length: length - required.length }, () => this.#unbiasedPick(all));
-
-        // Shuffle the combined array using crypto random values
-        const combined = [...required, ...remaining];
-        const shuffleBytes = crypto.getRandomValues(new Uint8Array(combined.length));
-        return combined
-            .map((char, i) => ({ char, sort: shuffleBytes[i] }))
-            .sort((a, b) => a.sort - b.sort)
-            .map(x => x.char)
-            .join('');
+        return generateStrongKey(length);
     }
 
     async encryptWithSharedSecret(plaintext, sharedSecret) {

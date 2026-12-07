@@ -98,6 +98,7 @@
               <span id="hkMyKeyText" class="hk-key-display flex-grow-1 text-muted font-monospace small"></span>
               <button class="btn btn-sm btn-outline-secondary" id="hkCopyMyKeyBtn" title="Copy your public key">📋</button>
             </div>
+            <div id="hkMyKeyFingerprint" class="text-muted small mt-1 d-none"><span data-i18n="wizard_fingerprint_label">Fingerprint:</span> <code id="hkMyKeyFingerprintValue"></code></div>
           </div>
 
           <!-- Recipient's public key input (shown in encrypt mode) -->
@@ -105,7 +106,7 @@
             <label class="form-label" data-i18n="hk_recipient_key_label" for="hkRecipientKeyInput">
               Recipient's Public Key
             </label>
-            <textarea class="form-control form-control-sm font-monospace" id="hkRecipientKeyInput" rows="2"
+            <textarea class="form-control form-control-sm font-monospace" id="hkRecipientKeyInput" autocorrect="off" autocapitalize="none" spellcheck="false" rows="2"
               data-i18n-placeholder="hk_recipient_key_placeholder"
               placeholder="Paste recipient's public key (base64)"></textarea>
           </div>
@@ -159,7 +160,7 @@
 
             <!-- Payload paste panel (hidden until Paste) -->
             <div id="payloadInputArea" class="mt-2" style="display:none;">
-              <textarea class="form-control mb-2" id="pastedPayload" data-i18n-placeholder="placeholder.payload"
+              <textarea class="form-control mb-2" id="pastedPayload" autocorrect="off" autocapitalize="none" spellcheck="false" data-i18n-placeholder="placeholder.payload"
                 placeholder="Paste encrypted payload here..." rows="3"></textarea>
               <button class="btn btn-sm btn-success" id="usePayloadBtn" data-i18n="use_payload_btn">Use This
                 Payload</button>
@@ -187,6 +188,14 @@
                 title="Toggle key visibility">
                 <span id="keyVisibilityIcon">👁️</span>
               </button>
+              <!-- Generate and Copy: encrypt mode only (app.js setGenerateControlsVisible); names set by app.js labelIconButtons -->
+              <button class="btn btn-outline-secondary dropdown-toggle cb-generate-control" type="button" id="generateKeyMenu"
+                data-bs-toggle="dropdown" aria-expanded="false">🎲</button>
+              <ul class="dropdown-menu dropdown-menu-end cb-generate-control">
+                <li><button class="dropdown-item" type="button" id="generateKeyBtn" data-i18n="generate_key_btn">🎲 Random key</button></li>
+                <li><button class="dropdown-item" type="button" id="generatePassphraseBtn" data-i18n="generate_passphrase_btn">📝 Passphrase</button></li>
+              </ul>
+              <button class="btn btn-outline-secondary cb-generate-control" type="button" id="copyKeyBtn">📋</button>
             </div>
             <div id="keyStrengthWrapper" class="mt-2">
               <div id="keyStrengthLabel" class="small text-muted">
@@ -202,8 +211,12 @@
 
           <div class="mb-3" id="saltFieldWrapper">
             <label class="form-label" data-i18n="salt_label" for="salt">🧂Salt:</label>
-            <input class="form-control" data-i18n-placeholder="placeholder.salt" id="salt" placeholder="Enter salt"
-              type="text" autocapitalize="none" autocorrect="off" />
+            <div class="input-group">
+              <input class="form-control" data-i18n-placeholder="placeholder.salt" id="salt" placeholder="Enter salt"
+                type="text" autocapitalize="none" autocorrect="off" />
+              <button class="btn btn-outline-secondary cb-generate-control" type="button" id="generateSaltBtn">🎲</button>
+              <button class="btn btn-outline-secondary cb-generate-control" type="button" id="copySaltBtn">📋</button>
+            </div>
           </div>
         </div>
 
@@ -288,6 +301,17 @@
 
     <!-- Message Box -->
     <div class="alert d-none mt-2" id="messageBox" role="status" aria-live="polite"></div>
+    <!-- Shown when a new version of the app is ready (app.js showUpdateNotice) -->
+    <div class="alert alert-info d-none mt-2 align-items-center gap-2" id="updateNotice" role="status">
+      <span class="flex-grow-1 small" data-i18n="update_ready">A new version of CipherBrick Pro is ready. Reloading clears the current screen.</span>
+      <button type="button" class="btn btn-sm btn-primary" id="updateNoticeReload" data-i18n="update_reload">Reload</button>
+    </div>
+    <!-- Shown when the clipboard could not be cleared automatically (clipboard.js) -->
+    <div class="alert alert-warning d-none mt-2 align-items-center gap-2" id="clipboardNotice" role="alert">
+      <span id="clipboardNoticeText" class="flex-grow-1 small"></span>
+      <button type="button" class="btn btn-sm btn-warning" id="clipboardNoticeRetry" data-i18n="clipboard_clear_now">Clear Clipboard Now</button>
+      <button type="button" class="btn-close" id="clipboardNoticeDismiss" aria-label="Close"></button>
+    </div>
 
     <!-- Context-Aware Action System -->
     <div class="card-footer">
@@ -389,6 +413,7 @@
             <span style="color:#444;font-size:0.75rem;">|</span>
             <a href="https://cipherbrick.com/privacy.html" target="_blank" rel="noopener" style="text-decoration:none;font-size:0.82rem;color:#a0a0a0;" data-i18n="settings_privacy_link">Privacy</a>
           </div>
+          <div class="text-center mt-2" style="font-size:0.75rem;color:#808080;" id="appVersionText"></div>
 
         </div>
       </div>
@@ -556,12 +581,12 @@
               <div class="row g-2 mb-3">
                 <div class="col-md-6">
                   <label class="form-label" data-i18n="wizard_private_key_label">Private Key (PKCS#8):</label>
-                  <textarea id="importPrivateKey" class="form-control form-control-sm" rows="3"
+                  <textarea id="importPrivateKey" autocorrect="off" autocapitalize="none" spellcheck="false" class="form-control form-control-sm" rows="3"
                     data-i18n-placeholder="placeholder.wizard_private_key" placeholder="Paste your private key..."></textarea>
                 </div>
                 <div class="col-md-6">
                   <label class="form-label" data-i18n="wizard_public_key_label">Public Key:</label>
-                  <textarea id="importPublicKey" class="form-control form-control-sm" rows="3"
+                  <textarea id="importPublicKey" autocorrect="off" autocapitalize="none" spellcheck="false" class="form-control form-control-sm" rows="3"
                     data-i18n-placeholder="placeholder.wizard_public_key" placeholder="Paste your public key..."></textarea>
                 </div>
               </div>
@@ -653,7 +678,7 @@
                 <h6 data-i18n="wizard_send_title">📤 Send Key & Salt</h6>
                 <div class="mb-3">
                   <label class="form-label" data-i18n="wizard_recipient_public_key">Recipient's Public Key:</label>
-                  <textarea id="recipientPublicKey" class="form-control form-control-sm" rows="2"
+                  <textarea id="recipientPublicKey" autocorrect="off" autocapitalize="none" spellcheck="false" class="form-control form-control-sm" rows="2"
                     data-i18n-placeholder="placeholder.wizard_recipient_key" placeholder="Ask the recipient for their public key and paste it here..."></textarea>
                   <div id="recipientPublicKeyFingerprint" class="text-muted small mt-1 d-none"><span data-i18n="wizard_fingerprint_label">Fingerprint:</span> <code id="recipientPublicKeyFingerprintValue"></code></div>
                   <small class="form-text text-muted" data-i18n="wizard_recipient_share_key">The recipient should use this same wizard to generate/load their
@@ -706,6 +731,12 @@
                     encrypted and secure.</small>
                 </div>
 
+                <!-- Before the credentials are relied on (item 5.4) -->
+                <div class="alert alert-warning small mb-3">
+                  <div data-i18n="wizard_compare_fingerprints">Before you use these credentials, compare fingerprints with your contact over a phone call or in person. If the fingerprints do not match, a public key was replaced on the way and the credentials must not be used.</div>
+                  <div class="mt-2" data-i18n="wizard_delete_key_file">If you saved your keys to a file (cipherbrick-keys.json), delete it when this exchange is finished. Anyone who has that file and the share string can recover your key and salt.</div>
+                </div>
+
                 <!-- Action Buttons -->
                 <div class="d-flex gap-2 justify-content-center">
                   <button id="editSendInputs" class="btn btn-outline-secondary btn-sm" data-i18n="wizard_edit_inputs">✏️ Edit Inputs</button>
@@ -723,7 +754,7 @@
                   Then paste their information below:</p>
                 <div class="mb-3">
                   <label class="form-label" data-i18n="wizard_share_string_from_sender">Share String (from sender):</label>
-                  <textarea id="receivedShareString" class="form-control form-control-sm" rows="3"
+                  <textarea id="receivedShareString" autocorrect="off" autocapitalize="none" spellcheck="false" class="form-control form-control-sm" rows="3"
                     data-i18n-placeholder="placeholder.wizard_share_string" placeholder="Paste the CBKS1:... string here"></textarea>
                 </div>
                 <button id="decryptShareString" class="btn btn-success btn-sm" disabled data-i18n="wizard_decrypt_share_string">🔓 Decrypt Share String</button>
@@ -752,6 +783,12 @@
                   <div class="text-center">
                     <button id="injectIntoApp" class="btn btn-warning" data-i18n="wizard_use_in_cipherbrick">🔄 Use in CipherBrick</button>
                   </div>
+                </div>
+
+                <!-- Before the credentials are relied on (item 5.4) -->
+                <div class="alert alert-warning small mb-3">
+                  <div data-i18n="wizard_compare_fingerprints">Before you use these credentials, compare fingerprints with your contact over a phone call or in person. If the fingerprints do not match, a public key was replaced on the way and the credentials must not be used.</div>
+                  <div class="mt-2" data-i18n="wizard_delete_key_file">If you saved your keys to a file (cipherbrick-keys.json), delete it when this exchange is finished. Anyone who has that file and the share string can recover your key and salt.</div>
                 </div>
 
                 <!-- Action Buttons -->
@@ -817,13 +854,33 @@
     </div>
   </div>
 
+  <!-- Hardware key gave a different public key than the one recorded for it -->
+  <div class="modal fade" id="hkKeyChangedModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-labelledby="hkKeyChangedLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content" style="background-color:#1e1e1e;color:#c0c0c0;border:none;border-radius:12px;">
+        <div class="modal-header border-0" style="background-color:#3a3a3a">
+          <h5 class="modal-title" id="hkKeyChangedLabel" data-i18n="hk_key_changed_title">Your public key has changed</h5>
+        </div>
+        <div class="modal-body">
+          <p data-i18n="hk_key_changed_body">This hardware key now gives a different public key than the last time it was used on this device. Contacts who have your old public key cannot reach the new one, and older messages may not decrypt.</p>
+          <div class="small"><span data-i18n="hk_key_changed_previous">Previous fingerprint:</span> <code id="hkKeyChangedPrevious"></code></div>
+          <div class="small"><span data-i18n="hk_key_changed_new">New fingerprint:</span> <code id="hkKeyChangedNew"></code></div>
+        </div>
+        <div class="modal-footer border-0">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="hk_key_changed_cancel">Cancel</button>
+          <button type="button" class="btn btn-warning" id="hkKeyChangedAccept" data-i18n="hk_key_changed_accept">Use the new key</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Clipboard Clear Modal -->
   <div class="modal fade" id="clipboardClearModal" tabindex="-1" aria-labelledby="clipboardClearLabel"
     aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content" style="background-color:#1e1e1e;color:#818080;border:none;border-radius:12px;">
         <div class="modal-header border-0" style="background-color:#3a3a3a">
-          <h5 class="modal-title" id="clipboardClearLabel">Clipboard Security</h5>
+          <h5 class="modal-title" id="clipboardClearLabel" data-i18n="clipboard_security">Clipboard Security</h5>
         </div>
         <div class="modal-body text-center">
           <div class="form-check mb-3">

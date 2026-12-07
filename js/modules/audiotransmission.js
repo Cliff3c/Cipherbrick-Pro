@@ -1,6 +1,7 @@
 // /js/modules/audiotransmission.js
 
 import { UIModule } from './ui.js';
+import { isSimpleMode } from './mode.js';
 
 /**
  * AudioTransmissionModule - Handles audio transmission and reception functionality
@@ -36,8 +37,7 @@ export class AudioTransmissionModule {
             return;
         }
 
-        const stealth = sessionStorage.getItem("stealthMode") === "true";
-        const payload = this.app.audioModule.createAudioPayload("encrypt", encryptedMessage, stealth);
+        const payload = this.app.audioModule.createAudioPayload("encrypt", encryptedMessage, isSimpleMode());
 
         await this.app.audioModule.transmitData(payload, UIModule);
     }
@@ -106,20 +106,8 @@ export class AudioTransmissionModule {
 
         const parsed = this.app.audioModule.parseAudioPayload(data);
         if (parsed) {
-            // Handle stealth mode — sync mode dropdown and storage to match payload type
-            if (parsed.stealth) {
-                sessionStorage.setItem("stealthMode", "true");
-                localStorage.setItem("cb.simplifiedMode", "true");
-                localStorage.setItem("cb.hardwareKeyMode", "false");
-                const modeSelect = document.getElementById("modeSelect");
-                if (modeSelect) modeSelect.value = "simple";
-            } else {
-                sessionStorage.setItem("stealthMode", "false");
-                localStorage.setItem("cb.simplifiedMode", "false");
-                const modeSelect = document.getElementById("modeSelect");
-                if (modeSelect && modeSelect.value === "simple") modeSelect.value = "standard";
-            }
-            UIModule.updateStealthUI();
+            // Switch to the mode the payload needs
+            this.app.applyModeForPayload(data);
 
             // Clean form except key/salt
             UIModule.clearForm(true, true, this.app.i18nStrings);
@@ -227,7 +215,6 @@ export class AudioTransmissionModule {
             saltValue: document.getElementById('salt')?.value || '',
             inputText: document.getElementById('inputText')?.value || '',
             outputText: document.getElementById('outputText')?.value || '',
-            stealthMode: sessionStorage.getItem("stealthMode") === "true",
             clipboardTimeout: document.getElementById('clipboardTimeout')?.value || '30',
             idleTimeout: document.getElementById('idleTimeout')?.value || '5',
             txProtocol: localStorage.getItem('cb.txProtocol') || 'GGWAVE_PROTOCOL_AUDIBLE_FASTEST'
@@ -258,12 +245,6 @@ export class AudioTransmissionModule {
             // Restore settings
             if (state.clipboardTimeout) document.getElementById('clipboardTimeout').value = state.clipboardTimeout;
             if (state.idleTimeout) document.getElementById('idleTimeout').value = state.idleTimeout;
-
-            // Restore stealth mode — sync mode dropdown and storage
-            sessionStorage.setItem("stealthMode", state.stealthMode ? "true" : "false");
-            localStorage.setItem("cb.simplifiedMode", state.stealthMode ? "true" : "false");
-            const modeSelect = document.getElementById("modeSelect");
-            if (modeSelect) modeSelect.value = state.stealthMode ? "simple" : "standard";
 
             // Restore protocol setting
             localStorage.setItem('cb.txProtocol', state.txProtocol);
@@ -308,14 +289,6 @@ export class AudioTransmissionModule {
      */
     lockListenUntilRefresh() {
         // Do nothing - we don't want to lock the button
-    }
-
-    /**
-     * Unlock the listen button
-     */
-    unlockListen() {
-        sessionStorage.removeItem('cb.listenLocked');
-        this.updateListenUI();
     }
 
     /**

@@ -388,6 +388,20 @@ a:focus-visible {
     border-color: #4a4a4a;
 }
 
+/* The QR code in the QR dialog: as wide as the dialog allows (but never taller than
+   the screen), and enlarged or reduced without smoothing so every square keeps a hard edge. */
+.qr-code-image {
+    display: block;
+    width: 100%;
+    max-width: 70vh;
+    height: auto;
+    margin: 0 auto;
+    border-radius: 8px;
+    image-rendering: -webkit-optimize-contrast;
+    image-rendering: crisp-edges;
+    image-rendering: pixelated;
+}
+
 /* QR preview box */
 .qr-preview img {
     width: 200px;
@@ -563,4 +577,18 @@ a:focus-visible {
 
 .hk-key-display {
     word-break: break-all;
+}
+
+/* The clipboard notice is a flex row when it is shown (Bootstrap's d-none hides it). */
+#clipboardNotice:not(.d-none),
+#updateNotice:not(.d-none) {
+    display: flex;
+}
+
+/* Key and salt fields: when the Generate and Copy buttons are hidden (Decrypt mode),
+   the field's last visible part gets the rounded right-hand corners. */
+.input-group.cb-generate-hidden > #toggleKeyVisibility,
+.input-group.cb-generate-hidden > #salt {
+    border-top-right-radius: var(--bs-border-radius);
+    border-bottom-right-radius: var(--bs-border-radius);
 }

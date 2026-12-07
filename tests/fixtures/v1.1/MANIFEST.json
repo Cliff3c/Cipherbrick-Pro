@@ -1,0 +1,13 @@
+{
+  "about": "Byte-for-byte copies of js/modules/ at tag v1.1 (commit 288648e), used as the 'old copy of the app' in tests/old-decoders.test.js. Never edit them: the sha256 values below are checked by the test. keyexchange.js, hardwarekey.js, wizard.js, ui.js and clipboard.js are identical at tag v1.0, so they stand for v1.0 as well. ui.js and clipboard.js are here only because wizard.js imports them.",
+  "tag": "v1.1",
+  "commit": "288648e",
+  "sha256": {
+    "crypto.js": "ac9de60db55ba405988cfc227b4aca56a7fcccc72caf9eff44c40edddca19bba",
+    "keyexchange.js": "188c76c737f3f3b56dfdf8d0ef787b6f340774a8b11634621445417c0e91e128",
+    "hardwarekey.js": "5a0685281db20ee160e1d0ab86533b189778b412977b452df7a60b3c21884a60",
+    "wizard.js": "80cf69c4641c28230956836c5e7b4fc61fc06ff496532260084a15f13ebeb1ae",
+    "ui.js": "64a2c76552f664cdd1f744654088e49d1249c3e7c055299724df9528034ed1ea",
+    "clipboard.js": "c166892a729381fce2ccfb70cf7cb6af1d3f5c2948fbd499247f900473e64bce"
+  }
+}

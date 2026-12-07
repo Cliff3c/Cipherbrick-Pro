@@ -6,6 +6,8 @@ CipherBrick Pro is an open source, privacy-focused encryption tool that runs ent
 
 Try it: [app.cipherbrick.com](https://app.cipherbrick.com) | [cipherbrick.com](https://cipherbrick.com)
 
+> **v1.2 changes no message format.** Copies of v1.1 read everything v1.2 writes, and v1.2 reads everything earlier versions wrote. See [CHANGELOG.md](CHANGELOG.md) for what is new.
+>
 > **Compatibility note (November 2026):** messages encrypted in Standard and Simple mode now use a stronger key derivation setting and begin with `CB2:`. The current version reads both old and new messages. Copies of the app from before this change cannot read `CB2:` messages, so if you self-host or run an old cached copy, update it. Hardware key (HKPM) messages and Key Exchange share strings are unchanged. Details are under [Security Model](#security-model).
 
 ![CipherBrick Pro main interface](img/help/app-main.png)
@@ -13,6 +15,8 @@ Try it: [app.cipherbrick.com](https://app.cipherbrick.com) | [cipherbrick.com](h
 ## Philosophy
 
 CipherBrick Pro does not implement its own encryption. All cryptographic operations use browser-native primitives via the **Web Crypto API**, the same APIs used by browsers themselves, built and maintained by browser vendors, and independently audited.
+
+There is one exception, and it is small. In Hardware Key mode the private key is a number derived from the authenticator, and Web Crypto has no function that turns such a number into its matching public key. The app therefore computes that one value itself, in [`js/modules/p256.js`](js/modules/p256.js): a single multiplication on the P-256 curve, about 70 lines of plain integer arithmetic. It is checked against Web Crypto's own key generation in the test suite. It is not written to run in constant time, so it does not have the side-channel protections of a browser's native code; it runs once per activation, on a value that never leaves the page. Encryption, decryption, key agreement and key derivation all remain Web Crypto calls.
 
 The goal is not to hide encryption from the user, but to make it accessible. Every operation (key generation, encryption, decryption, key exchange) is transparent and explainable. Users see the keys, the output, and the process. The app streamlines the workflow without abstracting away the fundamentals.
 
@@ -71,6 +75,10 @@ HKPM supports both **hardware security keys** (e.g. YubiKey 5 series) and **pass
 
 - Requires a PRF-capable FIDO2 authenticator
 - Requires Chrome or Edge (Firefox does not support PRF with hardware keys)
+- **Known browser limitation (Safari with a security key):** in Safari, a USB or NFC security key can give a different public key than the same key gives in other browsers, until Apple ships its fix for [WebKit bug 311099](https://bugs.webkit.org/show_bug.cgi?id=311099). Passkeys kept on the device itself (Face ID or Touch ID) are not affected.
+- **Fingerprint check:** the app shows a short fingerprint of your public key and warns you if the same authenticator ever gives a different key in that browser. The check is per browser; to confirm that two devices have the same key, compare the fingerprint shown on each.
+- **No forward secrecy:** two contacts always use the same key between them, so if either person's hardware key or passkey is later compromised, every saved message between them can be read.
+- **No proof of sender or date:** a message you sent can be sent back to you looking as if it came from your contact, and an old message can be sent again. See [SECURITY.md](SECURITY.md); the planned `CBHK2` format addresses the first.
 - Compatible with the Android TWA build when using Chrome
 
 ---
@@ -119,6 +127,10 @@ If interoperability with the hosted instance (`app.cipherbrick.com`) is required
 Issues and pull requests are welcome. If you find a bug or have a feature suggestion, please [open an issue](https://github.com/Cliff3c/Cipherbrick-Pro/issues).
 
 ---
+
+## Third-party material
+
+- **Passphrase word list.** The passphrase generator uses the [EFF Large Wordlist](https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt), by Joseph Bonneau and EFF, [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/). The list is unmodified and is in [js/modules/wordlist.js](js/modules/wordlist.js).
 
 ## License
 

@@ -1,5 +1,5 @@
 // service-worker.js (lite but robust)
-const VERSION = 'v48'; // bump on every release
+const VERSION = 'v51'; // bump on every release (v48 was v1.1; v49 and v50 existed only on the v1.2 branch)
 const CACHE_NAME = `cipherbrick-shell-${VERSION}`;
 const RUNTIME = `cipherbrick-runtime-${VERSION}`;
 
@@ -29,12 +29,17 @@ const APP_SHELL = [
   './js/modules/keyexchange.js',
   './js/modules/wizard.js',
   './js/modules/hardwarekey.js',
+  './js/modules/mode.js',
+  './js/modules/p256.js',
+  './js/modules/random.js',
+  './js/modules/version.js',
+  './js/modules/wordlist.js',
   './js/modules/audiotransmission.js',
+  './js/modules/base64.js',
   './js/modules/payload.js',
   './js/modules/qrmodal.js',
   './js/modules/permissions.js',
   './js/modules/ggwave-api.js',
-  './js/modules/ggwave-init.js',
   './js/modules/ggwave-loader.js',
   // app entry point
   './js/script.js',
@@ -101,7 +106,9 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
-      const cached = await cache.match('./index.html');
+      // Serve the page that was asked for (help.html has its own precached copy);
+      // anything else falls back to the app itself.
+      const cached = await cache.match(request, { ignoreSearch: true }) || await cache.match('./index.html');
       if (!navigator.onLine && cached) return cached;
       try {
         const preload = await event.preloadResponse;
@@ -136,7 +143,10 @@ self.addEventListener('fetch', (event) => {
 
   // 3) everything else (static assets) → cache-first, then network
   event.respondWith((async () => {
-    const cached = await caches.match(request);
+    // Some imports carry a cache-busting query (ggwave-loader.js uses "?v=11") while the
+    // precache stores the bare path, so fall back to a match that ignores the query.
+    // Without this the app cannot start offline until a second online visit.
+    const cached = await caches.match(request) || await caches.match(request, { ignoreSearch: true });
     if (cached) return cached;
     try {
       const res = await fetch(request, { cache: 'no-store' });

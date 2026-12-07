@@ -3,6 +3,7 @@
 import { UIModule } from './ui.js';
 import { QRModule } from './qr.js';
 import { ClipboardModule } from './clipboard.js';
+import { isSimpleMode } from './mode.js';
 
 /**
  * PayloadModule - Handles payload string generation, parsing, and management
@@ -37,8 +38,7 @@ export class PayloadModule {
             return;
         }
 
-        const stealth = sessionStorage.getItem("stealthMode") === "true";
-        const payload = QRModule.createQRPayload("encrypt", encryptedMessage, stealth);
+        const payload = QRModule.createQRPayload("encrypt", encryptedMessage, isSimpleMode());
 
         ClipboardModule.copyToClipboard(payload, UIModule, () => this.app.updateStatusBar(), this.i18n);
 
@@ -83,20 +83,8 @@ export class PayloadModule {
             return;
         }
 
-        // Handle stealth mode — sync mode dropdown and storage to match payload type
-        if (parsed.stealth) {
-            sessionStorage.setItem("stealthMode", "true");
-            localStorage.setItem("cb.simplifiedMode", "true");
-            localStorage.setItem("cb.hardwareKeyMode", "false");
-            const modeSelect = document.getElementById("modeSelect");
-            if (modeSelect) modeSelect.value = "simple";
-        } else {
-            sessionStorage.setItem("stealthMode", "false");
-            localStorage.setItem("cb.simplifiedMode", "false");
-            const modeSelect = document.getElementById("modeSelect");
-            if (modeSelect && modeSelect.value === "simple") modeSelect.value = "standard";
-        }
-        UIModule.updateStealthUI();
+        // Switch to the mode the payload needs
+        this.app.applyModeForPayload(payload);
 
         // Force decrypt mode if original was encrypt
         const newMode = (parsed.mode === "encrypt") ? "decrypt" : parsed.mode;

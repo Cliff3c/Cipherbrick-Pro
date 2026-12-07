@@ -1,0 +1,191 @@
+{
+  "about": "Frozen test vectors produced by shipped code (legacy: v1.0, everything else: v1.1). All keys are throwaways generated for the tests. Never regenerate or edit: these exact strings must decrypt forever.",
+  "password": [
+    {
+      "name": "legacy standard ascii",
+      "format": "legacy",
+      "mode": "standard",
+      "key": "vector-key-legacy-standard-ascii",
+      "salt": "vector-salt-ascii",
+      "plaintext": "Meet at the usual place at 0900.",
+      "ciphertext": "Cmhfj9jkiY+4cvaE9wm/4VjslH/Bsuv7+14w/PMyX0gVrwjP041K9qDVuIZRhiMxjW5Clr7tYoBYThHi"
+    },
+    {
+      "name": "legacy standard unicode",
+      "format": "legacy",
+      "mode": "standard",
+      "key": "vector-key-legacy-standard-unicode",
+      "salt": "vector-salt-unicode",
+      "plaintext": "Zażółć gęślą jaźń | Привет | 你好 | こんにちは | 🔐🧱",
+      "ciphertext": "pl+jnyq+CGPfpMzd5i/1XJniJViMUBhd6HUc6Hgr3YuGUQcbFUeMr/UGHrt64Y2ephXvvLmcdkq+IUoEqfWKBYfUo8kcjo+7iCkbTOac1d04LBsv97w0hYcz3kpVHSZZOoHPb+jtJG87zmc="
+    },
+    {
+      "name": "legacy standard one",
+      "format": "legacy",
+      "mode": "standard",
+      "key": "vector-key-legacy-standard-one",
+      "salt": "vector-salt-one",
+      "plaintext": "x",
+      "ciphertext": "wtMQlR2o3h1uIv4tTwxJrNWlfIkf9hzDXI50n98="
+    },
+    {
+      "name": "legacy standard max",
+      "format": "legacy",
+      "mode": "standard",
+      "key": "vector-key-legacy-standard-max",
+      "salt": "vector-salt-max",
+      "plaintext": "The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The q",
+      "ciphertext": "lHRF8KFkGhZigCs8oqgahAg8h6wfqrBjcKcYwyBoHvPeStTtGuDdRSbXDulvpSMERff9EAleXEzfiCyw6Uq8BrPok3M38mS5MGU6cFGKMScaxdAYycKBbYFXy1HUMDxl4krrweGacdsDiaxPiXAN6S1PLiPMrSIKPP4Ry9XdCnxTNLz9VYthOP6qTDdu5Qfx6LUyJz3vGUH10PnJemufFyEW+/v54O9OBTwE8iIz6HKB1cQBYpXh93d+G3Dv07FK65V+Ed+elXj1Gg0FcyaXyHmKi2rNi35Q4MJmgUsBAbqpEfGYNSDohktRgvDivs02Pw4rW6AjfZPJvFTPnvVkiIuYf9E9WMSuFrZySAEYRsXKasO5bjrY/4GHMYFiVWtF71mhpHVbHrnJL4keKtd0Zj8KYxRE22zXcoz08uJJrYt59ukKe85tgE3hHDR2M2qnWPltuafFRfZz0w09d93I2W0+4NPb2KUO2gWjtw8GIPEWl6LboNOqp7KxxKczAcqF0DcKdw2aJkOAz/NJYdGaiNjoNS2/Hd+01N+qEKyqucSLVakcrHODM0G9BoeKGEq0AzB/y0VcXpwL//mZeL9IquaXS67DesDWyT3ZZG+Iy9bdeMBd6nUYqda0RKd5kaHpXZV5ERq9rabhiTzt055OBJWjYerXY0vCTbt2ChvV859tyof7FdSlxqbxSYFJUfR/"
+    },
+    {
+      "name": "legacy simple ascii",
+      "format": "legacy",
+      "mode": "simple",
+      "key": "vector-key-legacy-simple-ascii",
+      "salt": "",
+      "plaintext": "Meet at the usual place at 0900.",
+      "ciphertext": "/zfe1UmRkmQUC56vRyhtv2YuiSM2Dyt+EavEvmHt49NPEmMU+yQaABjE5gdCq5eGrah/mw3CQ7JwPgsb1rwU25YrQZicEpfz86PY6A=="
+    },
+    {
+      "name": "legacy simple unicode",
+      "format": "legacy",
+      "mode": "simple",
+      "key": "vector-key-legacy-simple-unicode",
+      "salt": "",
+      "plaintext": "Zażółć gęślą jaźń | Привет | 你好 | こんにちは | 🔐🧱",
+      "ciphertext": "YH+lEeoQ7Aq6bEJHzcfftJtWd0EgCzWTbCQxlKGH/gBtza46pIP5f3EytxfSGnxwGBwKKDWSjkN7hyHlRiSZec12WC1Q/Gu12/6YJtU+mcHw7rmW=mcvb=TUqEta2J4UeVdVthEXNkr/NaMgxR+hE2YjkqAlBGuDjGi0fdY="
+    },
+    {
+      "name": "legacy simple one",
+      "format": "legacy",
+      "mode": "simple",
+      "key": "vector-key-legacy-simple-one",
+      "salt": "",
+      "plaintext": "x",
+      "ciphertext": "oZrYrd4Uj9Gf7D/tFb1c2k/LpqyzpkDOCaP7VqdqBkzmkGNqo=y5QaK10oIv6w=="
+    },
+    {
+      "name": "legacy simple max",
+      "format": "legacy",
+      "mode": "simple",
+      "key": "vector-key-legacy-simple-max",
+      "salt": "",
+      "plaintext": "The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The q",
+      "ciphertext": "ip4rNzBYidsveJ/hyc2764lwJ2slHfZcyM9oafHRURknyIU9h5aSgaEL4InWn44X+52YM1KF9pW9SLQuVCie7wSvxXukdUIPIrwln56qfJoQ3hL0=UtRN=FZi0pZ0J7wR5aJ1PLVZRj1qUeyQjtHDyP3HPWcRh0SrH4o0AwYx0pxTG2kja3K0xfijPa7435UPx3WaaOZ9MloI8N5L1r9fKyeAj8e9gXxLQew7P58H8ZQv5i66LNQo595L4Bot/zbx28GvRv4/e858ClqhWqKegcUIze/B6h+4AaDVm36hxdFEUs+GA7P9tqOogOaKJjWMigCJvqY5IhRzKbxXIPc+LX8igOpLoKlDv5nIOvvXTdGRPWBS43dfY7eX6ThkXzH1z/z2SwUQgqc/97wv0VpsIfn29hOmIX/0hgxPITv78MKbmtwMrJWcGzQNzBzilsvFm03UQ14ZGm+2gcSnaS5WesOAbx9k+1cwcx9/flZDGMzuJANRTG0/R1OrD38+t4PKWfCqSDUnatfdFxToC9Od54Jk3CiEtgjqf1aTbte4E95INO4SwDwJxfzHjNDM5Xmez6TcP1Gaw/39Gb54edu4+E9J+MT4p5UHAgHNhvVWRXeFDFTGTdO6GzORQwmch0rdNpcGTmvtnOyvlqPaxx9v2SJ46oJpDpvpyjGawQ4mYE66QOSnP1YMqhT+6OikIoltUe/aTcAneJeqj7LvKwbnQ1R"
+    },
+    {
+      "name": "CB2 standard ascii",
+      "format": "CB2",
+      "mode": "standard",
+      "key": "vector-key-CB2-standard-ascii",
+      "salt": "vector-salt-ascii",
+      "plaintext": "Meet at the usual place at 0900.",
+      "ciphertext": "CB2:H/eKteZYxBhAM+WcNYpuk3GVPvMiHtOkhKcRX40CnLidtsPoU4gGbgv3WsfeSuyv/HxgzwhN6aSBwUZ8"
+    },
+    {
+      "name": "CB2 standard unicode",
+      "format": "CB2",
+      "mode": "standard",
+      "key": "vector-key-CB2-standard-unicode",
+      "salt": "vector-salt-unicode",
+      "plaintext": "Zażółć gęślą jaźń | Привет | 你好 | こんにちは | 🔐🧱",
+      "ciphertext": "CB2:e+UaMxBlKXN9EsvgdtkSloxxD2SmsjZvy1Y1pp1HKslLGNlbCKpEWhLuSdkAwFuha8ez/QQpUtpGoHB7I/neSErq0TtQSuMfUPIB31HYiC7P9FXKn/fbG8CwJS8XiXBtgbPScalPXH/QySY="
+    },
+    {
+      "name": "CB2 standard one",
+      "format": "CB2",
+      "mode": "standard",
+      "key": "vector-key-CB2-standard-one",
+      "salt": "vector-salt-one",
+      "plaintext": "x",
+      "ciphertext": "CB2:EJk3OtPmrLw6jpJWaDi6xVIW1CeMgvKDjy+Xpfs="
+    },
+    {
+      "name": "CB2 standard max",
+      "format": "CB2",
+      "mode": "standard",
+      "key": "vector-key-CB2-standard-max",
+      "salt": "vector-salt-max",
+      "plaintext": "The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The q",
+      "ciphertext": "CB2:wLFftXniauYVYvLyfr1sUCt7m2y/mdQwXl5IuI+xDiiOa5oMAnIodBQAJT8pEIFGq3BBp4w7QZ+cjwibVYsYSyuf1v/MrtGSicNK05/iZyBPTNVLnDaG0grkYj5wB7ddXIE52h2qLbKqsP6nwYl6XmPJa4LecX5B52a492ZyBz2nyTNJ6H/fWc5/5B0uihxwyo/gStJdH0D1kIyAKh+hoCCzkg4Deth0TMEctDgbXZm8LGfsQN9dqzsJ5yiMunSuZDPbLYCLgdotN2oC15MPAtShQlLDeUmulgWev9c5bsehBzZwXBVySZCuG/e1GMWLx/ZSUZI/f9qWEdGKtKE3DQw+87I6rS432QIV/at47dNB/eeGyTlKJB+ps1XWDAxiZ7WSD4l8pRoTBRjgMNydKD+08KVrubram3BI11vqv6lppdwdygipb7/f8w+fiww8HfwAoRb9qC1cXmnirwKEuWj6JrQH1yhSyJhETAsreCosAK1s4UgVyehh3L7zCjvT+h/NimdmsGR0H03M4NYYRk+u4H7ZZ6ZyiI0AAS0xHxIWDl/AfA8BjasWQ1wECVku8iIYJDt/7LGNNliF8lQ6do5lnH9GBKcyqwEt10AF1jdp3ONcux0XfywGL5zkRT0EUdtagG9jYI3HE/1oSKc9y3ZIvxcGJuBd9Glgl2VHBs8lmThYVJNif/r/GowkGAAi"
+    },
+    {
+      "name": "CB2 simple ascii",
+      "format": "CB2",
+      "mode": "simple",
+      "key": "vector-key-CB2-simple-ascii",
+      "salt": "",
+      "plaintext": "Meet at the usual place at 0900.",
+      "ciphertext": "CB2:jbK2p43NOBLoegKwtFBMLUBBkebglAXodoKJ5yN5gEQ2DFKpYfIi2sXZmrqDLrG8oPw7v4gG0rjycSPZ4oWV1SukWS9WcRHdtic4dQ=="
+    },
+    {
+      "name": "CB2 simple unicode",
+      "format": "CB2",
+      "mode": "simple",
+      "key": "vector-key-CB2-simple-unicode",
+      "salt": "",
+      "plaintext": "Zażółć gęślą jaźń | Привет | 你好 | こんにちは | 🔐🧱",
+      "ciphertext": "CB2:AZD+zULAwJHDJMP1yTrlGg+JXKQEtRk9PpADBLSyKnPcOEKOgPBP1XXmj4/+MYtxtVgU1mbxrCrNqSaEnrPo9Tcsc1hC1EWnUfz0b2WAPOrw6879=a7fw=YM2bl2XadM0GLRYriNAIfElw0ihOvh8+nXU2/IsTFZkc1jKqU="
+    },
+    {
+      "name": "CB2 simple one",
+      "format": "CB2",
+      "mode": "simple",
+      "key": "vector-key-CB2-simple-one",
+      "salt": "",
+      "plaintext": "x",
+      "ciphertext": "CB2:6mgVohvzSDB9M1LI8MwgktsMQe6/c3Ge+AgwZbR+rpVLvccnc=jrUwPZ1hK37Q=="
+    },
+    {
+      "name": "CB2 simple max",
+      "format": "CB2",
+      "mode": "simple",
+      "key": "vector-key-CB2-simple-max",
+      "salt": "",
+      "plaintext": "The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The q",
+      "ciphertext": "CB2:O7GcngLzr+g1GR50+PNH/h9No5aVhGbsbXV50gbfV40Vv/spUql6oPPzps+VzkMOTF/u77dnsn6kLojfafoh68JUn23ZE1RFs3Zdj4Eefc9QCI5I=f9Tr=OqNdgM6DMu3ajIj/aJ7XdrUoTMxP99tGJrouNKnD/Vq2ZpIaCX9QC26XEguRhDj+g3HAJcfPJjx3azTk2D7e2cc5zZzgzpTZS3Y4DEx8HGi8H6iC98zPFhlT0ZL932LGwVZGR0H/cHuznDMP6HCepmkoiETR7k9UamUTi4GyPYS5XQtsqTgZG0P8TfrGJwnKB2n3rIvLb1FUEjqB0Pu/6hMpsTpptJxN0JNVV24gwos0dHLsd4BHt3kmu6Acp4LNgmfAgZKK67G2QOHWa0k6P+5lsbGM403XudJptEle+M6o7Z3WpJkbiQD80/DGIOQ0QMV800DEpNIKJwmluzStrOTGfldROD09d4ihXlMkhskiNYMTtDnQ0vCrGdcyQX1kUkbb8HNPU45PIgEz5T8DhkZiw4SoV0Xq3lW/tEpitGOqLThLPPBmbu0DEvJnaDQ+g2l+eFPhBaa7c5PJ0M6ianjrLVPBAtse5nPeVSj/UkiGywIcJiGD36nbFOe8vpWwS2/P8h3zSjrjFZvxC6jhtk21sTgBJJi6kajv7LvC4r5nrXnGN/FKD3ZL4grbe7bGe7BZKmZ9UiMGK0QNTL/s1VNpFAD/3yPplG"
+    }
+  ],
+  "keyShare": {
+    "recipient": {
+      "privateKeyPkcs8": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgG93jPFGjql4t9/C6N+bJ96U2XXC1jujxlaJcRc1pCR6hRANCAASnKmsafTkpL81LckFdzlewXRtJ4TxmOl8/he3ksWzF/hd5+mKNwqpKeb1AT6o3clESPdcP7qfKYdeVlASAavMB",
+      "publicKey": "BKcqaxp9OSkvzUtyQV3OV7BdG0nhPGY6Xz+F7eSxbMX+F3n6Yo3Cqkp5vUBPqjdyURI91w/up8ph15WUBIBq8wE="
+    },
+    "senderPublicKey": "BMDMrucBrtouXm2hgdrrbAkvpJ5LFsHVU4oetuZcHjCuM96Ghl1Qr9ZFJ5AYSDsp/82UlVk4BoDETbIkGQ4FTfQ=",
+    "shareString": "CBKS1:eyJ2ZXJzaW9uIjoiQ0JLUzEiLCJzZW5kZXJQdWJsaWNLZXkiOiJCTURNcnVjQnJ0b3VYbTJoZ2RycmJBa3ZwSjVMRnNIVlU0b2V0dVpjSGpDdU05NkdobDFRcjlaRko1QVlTRHNwLzgyVWxWazRCb0RFVGJJa0dRNEZUZlE9IiwiZW5jcnlwdGVkIjoiMXcxZ2creFJVcUhXbFpSSWVWRGY4OFlWK1dmVXcvVk9hYXk3SlpRY0FrVHhHMFoxZHRSb0lrMkFkeWhkNmZUbGQ4TWhEellVSzNhMmV1NmFBbjhXZ1htOVZ6eDJnemVoUWFtWlNoR1h1K3lMd2dmNVZMN0VEOHY2S0hlM2hNUFkifQ==",
+    "key": "HZ2L%kAvCA2YAz5rLehD3*Zsp&#kSiV3",
+    "salt": "NaYxnMxwAYkydGaU"
+  },
+  "hardwareKey": {
+    "sender": {
+      "prfOutput": "75/nmMZq2nBGqrlorTcOHSnYdQpNMAtqwmgSiWz5tUM=",
+      "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAERdvydRVhUCQJ5oDC/kRTEqxIA8AB4jwlozB9n0Oh46/t6JuFjnsg4HhIZcKgHt1Btgl4wgYlnafLIGJAE+bhBg=="
+    },
+    "recipient": {
+      "prfOutput": "E7WYg0xcsrmyYGSvKnS7JimH6Drd7YgtaR1uxRmbwUw=",
+      "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEdx9sT30cSGl/Fdt5PTou9LVBOxIazjpnOOw1lkPQTQ0CxALi84o87UitZRWMwYJyW6pK07UWkPkqt/yHk9tZWA=="
+    },
+    "messages": [
+      {
+        "name": "padding 0",
+        "plaintext": "m",
+        "payload": "CBHK1:eyJ2ZXJzaW9uIjoiQ0JISzEiLCJzZW5kZXJQdWJsaWNLZXkiOiJNRmt3RXdZSEtvWkl6ajBDQVFZSUtvWkl6ajBEQVFjRFFnQUVSZHZ5ZFJWaFVDUUo1b0RDL2tSVEVxeElBOEFCNGp3bG96QjluME9oNDYvdDZKdUZqbnNnNEhoSVpjS2dIdDFCdGdsNHdnWWxuYWZMSUdKQUUrYmhCZz09IiwiZW5jcnlwdGVkIjoiQlluTEppY1A4ajFWdis0RmNHMmVKNkVGbFRwUWNybElLMHZsOGw0PSJ9"
+      },
+      {
+        "name": "padding 1",
+        "plaintext": "mmmmmm",
+        "payload": "CBHK1:eyJ2ZXJzaW9uIjoiQ0JISzEiLCJzZW5kZXJQdWJsaWNLZXkiOiJNRmt3RXdZSEtvWkl6ajBDQVFZSUtvWkl6ajBEQVFjRFFnQUVSZHZ5ZFJWaFVDUUo1b0RDL2tSVEVxeElBOEFCNGp3bG96QjluME9oNDYvdDZKdUZqbnNnNEhoSVpjS2dIdDFCdGdsNHdnWWxuYWZMSUdKQUUrYmhCZz09IiwiZW5jcnlwdGVkIjoibjNKQ2x5NGhSOUpiekQ1bGRGYmh2a1R0cDlxSUtqWUp4SXlSUmZDd3oxamtrZz09In0="
+      },
+      {
+        "name": "padding 2",
+        "plaintext": "mmm",
+        "payload": "CBHK1:eyJ2ZXJzaW9uIjoiQ0JISzEiLCJzZW5kZXJQdWJsaWNLZXkiOiJNRmt3RXdZSEtvWkl6ajBDQVFZSUtvWkl6ajBEQVFjRFFnQUVSZHZ5ZFJWaFVDUUo1b0RDL2tSVEVxeElBOEFCNGp3bG96QjluME9oNDYvdDZKdUZqbnNnNEhoSVpjS2dIdDFCdGdsNHdnWWxuYWZMSUdKQUUrYmhCZz09IiwiZW5jcnlwdGVkIjoiZ01ueWw2ckNOUk9VbE5SOTBjWmhOZnFkUkh5cVdwS25zbnNLME5PbTh3PT0ifQ=="
+      },
+      {
+        "name": "unicode",
+        "plaintext": "Zażółć gęślą jaźń | Привет | 你好 | こんにちは | 🔐🧱",
+        "payload": "CBHK1:eyJ2ZXJzaW9uIjoiQ0JISzEiLCJzZW5kZXJQdWJsaWNLZXkiOiJNRmt3RXdZSEtvWkl6ajBDQVFZSUtvWkl6ajBEQVFjRFFnQUVSZHZ5ZFJWaFVDUUo1b0RDL2tSVEVxeElBOEFCNGp3bG96QjluME9oNDYvdDZKdUZqbnNnNEhoSVpjS2dIdDFCdGdsNHdnWWxuYWZMSUdKQUUrYmhCZz09IiwiZW5jcnlwdGVkIjoieDhpdUlUUk1yL2ZFR1lYeWs5ZTE0ZXkwYkhhVVVHV0w0cHpBYm56UVRjeWcwWEVyTlk2aFIwRUNRNWJGcUI3WEtsTjM4Wk5Bd052VXBLM3BlOE1laEgvVG5uY3JUN0krbzZHV2NPSk1DRWNPVzJQa0Z1TDBJMk11THlSRnRCQ256Z0ttS1ljM214VXVsUGc9In0="
+      }
+    ]
+  }
+}

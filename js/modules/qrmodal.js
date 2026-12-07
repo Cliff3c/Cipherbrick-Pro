@@ -4,13 +4,7 @@ import { UIModule } from './ui.js';
 import { QRModule } from './qr.js';
 
 /**
- * QRModalModule - Handles QR code modal display, scanning, and native image sharing
- *
- * Features:
- * - Modal-based QR code scanner using html5-qrcode
- * - Native image viewer for Capacitor apps
- * - QR code sharing (save/share) with platform-specific handling
- * - Automatic payload parsing for CipherBrick QR codes
+ * QRModalModule - the QR code scanner dialog (html5-qrcode), and parsing of what it reads
  */
 export class QRModalModule {
     constructor(app) {
@@ -26,211 +20,6 @@ export class QRModalModule {
     }
 
     get i18n() { return this.app?.i18nStrings || {}; }
-
-    // ============ UTILITY FUNCTIONS ============
-
-    getCap() {
-        return window.Capacitor || {};
-    }
-
-    isNativeEnv() {
-        const Cap = window.Capacitor;
-        if (!Cap) {
-            return false;
-        }
-
-        try {
-            if (typeof Cap.isNativePlatform === 'function') {
-                return Cap.isNativePlatform();
-            }
-            const plat = (typeof Cap.getPlatform === 'function') ? Cap.getPlatform() : Cap.platform;
-            return plat === 'android' || plat === 'ios';
-        } catch (e) {
-            return false;
-        }
-    }
-
-    getFilesystem() {
-        const Cap = this.getCap();
-        return Cap.Filesystem || Cap.Plugins?.Filesystem;
-    }
-
-    getShare() {
-        const Cap = this.getCap();
-        return Cap.Share || Cap.Plugins?.Share;
-    }
-
-    isDataUrl(str) {
-        return typeof str === 'string' && str.startsWith('data:image/');
-    }
-
-    dataUrlToBase64(dataUrl) {
-        // Extract "AAAA..." from "data:image/png;base64,AAAA..."
-        return dataUrl.split(',')[1] ?? '';
-    }
-
-    // ============ IMAGE VIEWER ============
-
-    showInAppImageViewer(dataUrl) {
-        const overlay = document.createElement('div');
-        overlay.style.cssText = `
-            position:fixed; inset:0; background:#818080; z-index:99999;
-            display:flex; align-items:center; justify-content:center; padding:20px;
-        `;
-
-        const container = document.createElement('div');
-        container.style.cssText = `
-            position:relative; max-width:calc(100vw - 40px); max-height:calc(100vh - 40px);
-            display:flex; flex-direction:column; align-items:center;
-        `;
-
-        // Close button ABOVE the QR code
-        const close = document.createElement('button');
-        close.textContent = '✕ Close';
-        close.style.cssText = `
-            margin-bottom:15px; border:none; border-radius:8px;
-            padding:12px 20px; background:#333; color:#fff; font-weight:600; font-size:16px;
-            cursor:pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.4);
-            align-self:flex-end;
-        `;
-        close.onclick = () => document.body.removeChild(overlay);
-
-        const qrContainer = document.createElement('div');
-        qrContainer.style.cssText = `
-            background:#ffffff; border-radius:12px; padding:20px;
-            box-shadow:0 10px 40px rgba(0,0,0,.5);
-        `;
-
-        const img = document.createElement('img');
-        img.src = dataUrl;
-        img.alt = 'QR Code';
-        img.style.cssText = `
-            display:block; max-width:calc(100vw - 120px); max-height:calc(100vh - 200px);
-            width:auto; height:auto;
-        `;
-
-        qrContainer.appendChild(img);
-        container.appendChild(close);
-        container.appendChild(qrContainer);
-        overlay.appendChild(container);
-
-        // Background click and escape key handlers
-        overlay.addEventListener('click', (e) => {
-            if (e.target === overlay) close.click();
-        });
-
-        const escapeHandler = (e) => {
-            if (e.key === 'Escape') {
-                close.click();
-                document.removeEventListener('keydown', escapeHandler);
-            }
-        };
-        document.addEventListener('keydown', escapeHandler);
-
-        document.body.appendChild(overlay);
-    }
-
-    // ============ NATIVE IMAGE SHARING ============
-
-    async verifyPNGFile(filename, directory = 'EXTERNAL') {
-        try {
-            const Filesystem = this.getFilesystem();
-
-            const fileContent = await Filesystem.readFile({
-                directory: directory,
-                path: filename,
-                encoding: 'base64'
-            });
-
-            // Verify PNG signature
-            const binaryString = atob(fileContent.data.substring(0, 16));
-            const pngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
-            const actualBytes = Array.from(binaryString.substring(0, 8)).map(char => char.charCodeAt(0));
-            const isValidPNG = pngSignature.every((byte, index) => byte === actualBytes[index]);
-
-            return isValidPNG;
-
-        } catch (err) {
-            console.error('PNG verification failed:', err);
-            return false;
-        }
-    }
-
-    async shareImageNative(base64DataUrl) {
-        const Cap = this.getCap();
-
-        // Manually register the plugin if not already available
-        let ImageShare = Cap.Plugins?.ImageShare;
-
-        if (!ImageShare) {
-
-            // Try using registerPlugin if available
-            if (typeof Cap.registerPlugin === 'function') {
-                try {
-                    ImageShare = Cap.registerPlugin('ImageShare', {
-                        web: () => ({
-                            shareBase64Image: async () => {
-                                throw new Error('Web implementation not available');
-                            }
-                        })
-                    });
-                } catch (regErr) {
-                    console.error('registerPlugin failed:', regErr);
-                }
-            }
-        }
-
-        if (!ImageShare) {
-            throw new Error('Native ImageShare plugin not available - registration failed');
-        }
-
-        try {
-            const result = await ImageShare.shareBase64Image({
-                base64: base64DataUrl,
-                title: 'CipherBrick QR Code'
-            });
-            return true;
-        } catch (err) {
-            console.error('Native share failed:', err);
-            throw err;
-        }
-    }
-
-    // ============ MODAL BUTTON SETUP ============
-
-    setupQRModalButtons() {
-        const native = this.isNativeEnv();
-        const copyBtn = document.getElementById('qrModalCopy');
-        const saveBtn = document.getElementById('qrModalSave');
-        const buttonGroup = document.querySelector('#qrModal .btn-group');
-
-        if (native) {
-            // CAPACITOR: Hide copy button completely
-            if (copyBtn) {
-                copyBtn.style.display = 'none';
-            }
-
-            // Change Save button text to "Share" for mobile
-            if (saveBtn) {
-                saveBtn.textContent = 'Share';
-            }
-
-            // Adjust layout for fewer buttons
-            if (buttonGroup) {
-                buttonGroup.style.gap = '12px';
-                buttonGroup.style.justifyContent = 'center';
-            }
-
-                    } else {
-            // BROWSER: Show all buttons with original names
-            if (copyBtn) {
-                copyBtn.style.display = 'block';
-            }
-            if (saveBtn) {
-                saveBtn.textContent = 'Save'; // Ensure it says "Save" in browser
-            }
-                    }
-    }
 
     // ============ QR MODAL SCANNER ============
 
@@ -303,44 +92,19 @@ export class QRModalModule {
 
         const onSuccess = (decodedText) => {
             try {
-                const stealth = sessionStorage.getItem('stealthMode') === 'true';
                 let processedText = decodedText;
 
-                // Try to parse as CipherBrick payload
-                try {
-                    if (QRModule.parsePayload) {
-                        const parsed = QRModule.parsePayload(decodedText, stealth);
-                        if (parsed && parsed.payload) {
-                            processedText = parsed.payload;
-                        }
-                    }
-                } catch (parseError) {
-                    console.warn('Failed to parse as new format, trying old format:', parseError);
-                }
-
-                // Fallback to old parsing method
-                if (processedText === decodedText && QRModule.parseCipherBrickQR) {
+                // A CipherBrick payload string: take the message out of it
+                if (QRModule.parseCipherBrickQR) {
                     try {
                         const parsed = QRModule.parseCipherBrickQR(decodedText);
                         if (parsed && parsed.payload) {
                             processedText = parsed.payload;
-                            // Handle stealth mode from old format — sync mode dropdown and storage
-                            if (parsed.stealth) {
-                                sessionStorage.setItem("stealthMode", "true");
-                                localStorage.setItem("cb.simplifiedMode", "true");
-                                localStorage.setItem("cb.hardwareKeyMode", "false");
-                                const modeSelect = document.getElementById("modeSelect");
-                                if (modeSelect) modeSelect.value = "simple";
-                            } else {
-                                sessionStorage.setItem("stealthMode", "false");
-                                localStorage.setItem("cb.simplifiedMode", "false");
-                                const modeSelect = document.getElementById("modeSelect");
-                                if (modeSelect && modeSelect.value === "simple") modeSelect.value = "standard";
-                            }
-                            UIModule.updateStealthUI();
+                            // Switch to the mode the payload needs
+                            this.app.applyModeForPayload(decodedText);
                         }
-                    } catch (parseError2) {
-                        console.warn('Failed to parse as old format too:', parseError2);
+                    } catch (parseError) {
+                        console.warn('Failed to parse the scanned payload:', parseError);
                     }
                 }
 

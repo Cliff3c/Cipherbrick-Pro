@@ -1,4 +1,5 @@
 // /js/modules/ui.js
+import { getMode } from './mode.js';
 export class UIModule {
     static updateModeUI(currentMode) {
         const encryptBtn = document.getElementById("encryptBtn");
@@ -57,32 +58,27 @@ export class UIModule {
         // Reset bar classes
         strengthBar.classList.remove("weak", "moderate", "strong");
 
-        let strength = result.strength;
-        if (strength === "–") {
-            strengthBar.classList.add("weak");
-        } else if (strength === "Weak") {
-            strengthBar.classList.add("weak");
-        } else if (strength === "Moderate") {
-            strengthBar.classList.add("moderate");
-        } else {
-            strengthBar.classList.add("strong");
-        }
+        // result.level is an identifier ('none', 'weak', 'moderate', 'strong'), never shown as is.
+        const level = result.level;
+        strengthBar.classList.add(level === "none" ? "weak" : level);
 
-        strengthText.setAttribute("data-i18n", `strength_${strength.toLowerCase()}`);
-        strengthText.textContent = i18nStrings[`strength_${strength.toLowerCase()}`] || strength;
+        if (level === "none") {
+            strengthText.setAttribute("data-i18n", "");
+            strengthText.textContent = "–";
+        } else {
+            const fallback = { weak: "Weak", moderate: "Moderate", strong: "Strong" };
+            strengthText.setAttribute("data-i18n", `strength_${level}`);
+            strengthText.textContent = i18nStrings[`strength_${level}`] || fallback[level];
+        }
 
         strengthBar.style.width = `${result.percent}%`;
     }
 
-    static updateStealthUI() {
-        const stealthEnabled = sessionStorage.getItem("stealthMode") === "true";
-        const saltField = document.getElementById("salt").parentElement;
-        // Hardware Key Mode hides the salt field itself — don't override it
-        if (localStorage.getItem('cb.hardwareKeyMode') === 'true') {
-            saltField.style.display = 'none';
-            return;
-        }
-        saltField.style.display = stealthEnabled ? "none" : "block";
+    // The salt field is hidden in Simple mode (the salt is random and travels inside the
+    // message) and in HKPM (no salt at all).
+    static updateSimpleModeUI() {
+        const saltField = document.getElementById("saltFieldWrapper");
+        saltField.style.display = getMode() === 'standard' ? "block" : "none";
     }
 
     static updateInputCharacterCount(inputLength, currentMode) {
@@ -102,65 +98,19 @@ export class UIModule {
         }
     }
 
-    static switchToTab(tabName) {
-        const tabInput = document.getElementById("tabInput");
-        const tabOutput = document.getElementById("tabOutput");
-        const inputContainer = document.getElementById("inputTextContainer");
-        const outputContainer = document.getElementById("outputTextContainer");
-
-        if (!tabInput || !tabOutput || !inputContainer || !outputContainer) return;
-
-        if (tabName === "input") {
-            inputContainer.style.display = "block";
-            outputContainer.style.display = "none";
-        } else if (tabName === "output") {
-            inputContainer.style.display = "none";
-            outputContainer.style.display = "block";
-        }
-    }
-
-    static updateQRButtons() {
-        const hasOutput = document.getElementById("outputText").value.trim() !== "";
-
-        const toggleBtn = (btnId, shouldEnable) => {
-            const btn = document.getElementById(btnId);
-            if (!btn) return;
-            btn.disabled = !shouldEnable;
-            btn.classList.toggle("disabled", !shouldEnable);
-        };
-
-        toggleBtn("generateQRButton", hasOutput);
-        toggleBtn("copyQRButton", false); // Always disabled until QR is generated
-        toggleBtn("saveQRButton", false);
-        toggleBtn("openQRTabButton", false);
-    }
-
     static clearForm(suppressMessage = false, keepKeySalt = false, i18nStrings = {}) {
         if (!keepKeySalt) {
-            document.getElementById("key").value = "";
+            const keyInput = document.getElementById("key");
+            keyInput.value = "";
             document.getElementById("salt").value = "";
+            // A key that was on show (typed or generated) goes back to being hidden.
+            if (keyInput.type === "text") document.getElementById("toggleKeyVisibility")?.click();
             sessionStorage.removeItem("cipherKey");
             sessionStorage.removeItem("cipherSalt");
         }
 
         document.getElementById("inputText").value = "";
         document.getElementById("outputText").value = "";
-        document.getElementById("inputLabel").textContent = "Message to Encrypt:";
-
-        // Clear any generated QR code
-        const qrContainer = document.getElementById("qrOutput");
-        if (qrContainer) qrContainer.innerHTML = "";
-
-        // Disable QR buttons for safety
-        const generateBtn = document.getElementById("generateQRButton");
-        const copyBtn = document.getElementById("copyQRButton");
-        if (generateBtn) generateBtn.disabled = true;
-        if (copyBtn) copyBtn.disabled = true;
-
-        this.updateQRButtons();
-
-        // Always show input tab for clarity
-        this.switchToTab("input");
 
         if (!suppressMessage) {
             this.showMessage(i18nStrings["form_cleared"] || "All form fields have been cleared.", "info");
@@ -211,14 +161,10 @@ export class UIModule {
         };
 
         // Determine active mode: HKPM > Simple > Standard
-        let modeName;
-        if (localStorage.getItem('cb.hardwareKeyMode') === 'true') {
-            modeName = i18nStrings['mode_hkpm'] || 'HKPM';
-        } else if (sessionStorage.getItem('stealthMode') === 'true') {
-            modeName = i18nStrings['mode_simple'] || 'Simple';
-        } else {
-            modeName = i18nStrings['mode_standard'] || 'Standard';
-        }
+        const mode = getMode();
+        const modeName = mode === 'hkpm' ? (i18nStrings['mode_hkpm'] || 'HKPM')
+            : mode === 'simple' ? (i18nStrings['mode_simple'] || 'Simple')
+            : (i18nStrings['mode_standard'] || 'Standard');
 
         const clearLabel = i18nStrings["ClearLabel"] || "Clear";
         const idleLabel = i18nStrings["IdleLabel"] || "Idle";
@@ -254,21 +200,12 @@ export class UIModule {
 
     static resetContextUI() {
         // Hide all scanner/input areas
-        const qrScanner = document.getElementById('qrScanner');
         const payloadInput = document.getElementById('payloadInputArea');
         const audioReceiver = document.getElementById('audioReceiver');
         const qrActions = document.getElementById('qrActions');
 
-        if (qrScanner) qrScanner.style.display = 'none';
         if (payloadInput) payloadInput.style.display = 'none';
         if (audioReceiver) audioReceiver.style.display = 'none';
         if (qrActions) qrActions.style.display = 'none';
-    }
-
-    static updateQRPreview(qrImageSrc) {
-        const qrPreview = document.getElementById('qrPreview');
-        if (qrPreview && qrImageSrc) {
-            qrPreview.innerHTML = `<img src="${qrImageSrc}" width="200" height="200" alt="Generated QR Code" style="border: 2px solid #ccc; border-radius: 8px;">`;
-        }
     }
 }

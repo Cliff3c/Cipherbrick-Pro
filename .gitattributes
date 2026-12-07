@@ -1,0 +1,2 @@
+# Frozen copies of shipped modules: checked by hash, so never convert line endings.
+tests/fixtures/v1.1/*.js -text

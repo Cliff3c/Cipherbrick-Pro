@@ -3,77 +3,15 @@
 // Primary path: PRF extension → deterministic P-256 key pair (stable public key across sessions)
 // Fallback: WebAuthn presence verification + software ECDH (ephemeral key per session)
 
+import { p256PublicPoint } from './p256.js';
+import { stripPadding, base64Candidates, base64ToBinaryString } from './base64.js';
+
 export class HardwareKeyModule {
     // Private fields — key material never leaves memory
     #privateKey = null;   // CryptoKey (non-extractable)
     #publicKey = null;    // CryptoKey
     #prfSupported = false;
     #initialized = false;
-
-    // P-256 (secp256r1) curve parameters — used to compute the public key point (x,y) = d*G.
-    // Required because WebKit rejects PKCS8 without embedded public key and JWK without x,y.
-    static #P256_P  = 0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn;
-    static #P256_N  = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
-    static #P256_GX = 0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296n;
-    static #P256_GY = 0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5n;
-
-    // Compute (x,y) = scalar * G on P-256.  Used once per activation to derive the public key
-    // so we can build a complete JWK (d + x + y) that all browsers accept.
-    static #p256ScalarMul(dBytes) {
-        const p = HardwareKeyModule.#P256_P;
-        const n = HardwareKeyModule.#P256_N;
-
-        // Reduce a to [0, p-1]
-        const mod = a => ((a % p) + p) % p;
-
-        // Modular inverse via Extended Euclidean Algorithm — O(log p), much faster than Fermat
-        const inv = a => {
-            let [r0, r1] = [p, mod(a)];
-            let [s0, s1] = [0n, 1n];
-            while (r1) {
-                const q = r0 / r1;
-                [r0, r1] = [r1, r0 - q * r1];
-                [s0, s1] = [s1, s0 - q * s1];
-            }
-            return mod(s0);
-        };
-
-        // Point doubling (a = −3 for P-256 built into the numerator)
-        const dbl = ([x, y]) => {
-            const lam = mod((3n * x * x - 3n) * inv(2n * y));
-            const nx  = mod(lam * lam - 2n * x);
-            return [nx, mod(lam * (x - nx) - y)];
-        };
-
-        // Point addition
-        const add = ([x1, y1], [x2, y2]) => {
-            if (x1 === x2) return (y1 === y2) ? dbl([x1, y1]) : null;
-            const lam = mod((y2 - y1) * inv(x2 - x1));
-            const nx  = mod(lam * lam - x1 - x2);
-            return [nx, mod(lam * (x1 - nx) - y1)];
-        };
-
-        // Scalar as BigInt
-        const d = BigInt('0x' + Array.from(dBytes).map(b => b.toString(16).padStart(2, '0')).join(''));
-        if (d < 1n || d >= n) throw new Error('hk_key_derivation_error'); // astronomically rare
-
-        // Double-and-add scalar multiplication
-        let R = null;
-        let pt = [HardwareKeyModule.#P256_GX, HardwareKeyModule.#P256_GY];
-        let k = d;
-        while (k > 0n) {
-            if (k & 1n) R = R ? add(R, pt) : pt;
-            pt = dbl(pt);
-            k >>= 1n;
-        }
-
-        // Convert coordinates to 32-byte Uint8Array
-        const toBytes32 = v => {
-            const hex = v.toString(16).padStart(64, '0');
-            return Uint8Array.from({ length: 32 }, (_, i) => parseInt(hex.slice(i * 2, i * 2 + 2), 16));
-        };
-        return { x: toBytes32(R[0]), y: toBytes32(R[1]) };
-    }
 
     // Fixed PRF salt — deterministic so same hardware key always yields same ECDH key pair
     static #PRF_SALT = new TextEncoder().encode('CipherBrick-HK-v1');
@@ -123,7 +61,7 @@ export class HardwareKeyModule {
                 if (attachment === 'platform') {
                     // Clear any stale hardware key state before platform flow.
                     localStorage.removeItem('hk.prfFailed');
-                    localStorage.removeItem('hk.credentialId');
+                    this.#forgetStoredCredential();
                     localStorage.removeItem('hk.attachment');
                     // Try discovery first — the passkey may exist in iCloud Keychain already
                     // (e.g. after iOS evicted localStorage or after a PWA reinstall).
@@ -152,17 +90,7 @@ export class HardwareKeyModule {
         return await this.keyx.exportPublicKeySpki(this.#publicKey);
     }
 
-    // Returns the current key pair if already initialized, otherwise activates the hardware key first.
-    // Allows the wizard to reuse an active HKPM session without a second touch.
-    async getOrActivate() {
-        if (this.#initialized && this.#privateKey && this.#publicKey) {
-            return { privateKey: this.#privateKey, publicKey: this.#publicKey };
-        }
-        await this.detectAndRegister();
-        return { privateKey: this.#privateKey, publicKey: this.#publicKey };
-    }
-
-    // Encrypts plaintext for a recipient. Returns CBHK1:<base64(JSON)> string.
+    // Encrypts plaintext for a recipient. Returns CBHK1:<base64(JSON)> string, without "=" padding.
     async encryptMessage(recipientPubKeyB64, plaintext) {
         if (!this.#privateKey || !this.#publicKey) {
             throw new Error('hk_no_private_key');
@@ -179,7 +107,7 @@ export class HardwareKeyModule {
             encrypted,
         };
 
-        return 'CBHK1:' + btoa(JSON.stringify(payload));
+        return 'CBHK1:' + stripPadding(btoa(JSON.stringify(payload)));
     }
 
     // Decrypts a CBHK1:<base64(JSON)> string. Returns { plaintext, senderPublicKey }.
@@ -279,7 +207,6 @@ export class HardwareKeyModule {
             outContainer?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
             UIModule.showMessage(this.i18n.hk_encrypt_success || 'Message encrypted with hardware key!', 'success');
-            UIModule.updateQRButtons();
             this.app.hasProcessed = true;
             UIModule.updateContextActions(this.app.currentMode, this.app.hasProcessed);
 
@@ -301,9 +228,9 @@ export class HardwareKeyModule {
         const outputField = document.getElementById('outputText');
         const runBtn = document.getElementById('processButton');
 
-        // Normalize prefix to uppercase — iOS autocorrect can lowercase 'CBHK1:' on paste
-        const rawInput = inputField?.value.trim() || '';
-        const cbhk1String = rawInput.slice(0, 6).toUpperCase() + rawInput.slice(6);
+        // The label is matched in any letter case (iOS autocorrect can lowercase 'CBHK1:' on paste).
+        // #parsePayload deals with whatever else pasting did to the text.
+        const cbhk1String = inputField?.value.trim() || '';
 
         UIModule.showMessage('', 'info', 0);
 
@@ -311,7 +238,7 @@ export class HardwareKeyModule {
             UIModule.showMessage(this.i18n.hk_no_payload || 'Please paste the encrypted payload to decrypt.', 'warning');
             return;
         }
-        if (!cbhk1String.startsWith('CBHK1:')) {
+        if (!HardwareKeyModule.#PAYLOAD_LABEL.test(cbhk1String)) {
             UIModule.showMessage(this.i18n.hk_invalid_payload || 'Invalid payload format — expected a CBHK1 encrypted string.', 'warning');
             return;
         }
@@ -349,7 +276,6 @@ export class HardwareKeyModule {
             outContainer?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
             UIModule.showMessage(this.i18n.hk_decrypt_success || 'Message decrypted successfully!', 'success');
-            UIModule.updateQRButtons();
             this.app.hasProcessed = true;
             UIModule.updateContextActions(this.app.currentMode, this.app.hasProcessed);
 
@@ -405,7 +331,7 @@ export class HardwareKeyModule {
                 throw new Error('hk_prf_not_supported');
             }
             // Other errors (InvalidStateError, etc.): credential likely missing — re-register
-            localStorage.removeItem('hk.credentialId');
+            this.#forgetStoredCredential();
             return await this.#registerThenAuthenticate();
         }
     }
@@ -509,7 +435,6 @@ export class HardwareKeyModule {
                 publicKey: {
                     challenge: this.crypto.getRandomValues(new Uint8Array(32)),
                     allowCredentials: [],
-                    authenticatorSelection: { authenticatorAttachment: 'platform' },
                     userVerification: 'preferred',
                     extensions: { prf: { eval: { first: HardwareKeyModule.#PRF_SALT } } },
                 },
@@ -527,7 +452,7 @@ export class HardwareKeyModule {
             }
 
             // Passkey found but PRF not returned
-            localStorage.removeItem('hk.credentialId');
+            this.#forgetStoredCredential();
             localStorage.removeItem('hk.attachment');
             throw new Error('hk_prf_device_not_supported');
 
@@ -593,7 +518,7 @@ export class HardwareKeyModule {
             // attempt (user can switch to hardware key).  For cross-platform, mark prfFailed so
             // we skip the 2-touch cycle on future sessions.
             if (attachment === 'platform') {
-                localStorage.removeItem('hk.credentialId');
+                this.#forgetStoredCredential();
                 localStorage.removeItem('hk.attachment');
                 throw new Error('hk_prf_device_not_supported');
             }
@@ -636,7 +561,7 @@ export class HardwareKeyModule {
 
             // PRF enabled on registration but no output in response — PRF not functional.
             if (attachment === 'platform') {
-                localStorage.removeItem('hk.credentialId');
+                this.#forgetStoredCredential();
                 localStorage.removeItem('hk.attachment');
                 throw new Error('hk_prf_device_not_supported');
             }
@@ -649,7 +574,7 @@ export class HardwareKeyModule {
             if (err.message === 'hk_prf_device_not_supported') throw err;
             // OperationError: PRF computation failed.
             if (attachment === 'platform') {
-                localStorage.removeItem('hk.credentialId');
+                this.#forgetStoredCredential();
                 localStorage.removeItem('hk.attachment');
                 throw new Error('hk_prf_device_not_supported');
             }
@@ -658,14 +583,99 @@ export class HardwareKeyModule {
         }
     }
 
-    // Common post-setup: marks initialized, caches public key in sessionStorage, updates UI.
+    // ── Public-key record ─────────────────────────────────────────────────────
+    //
+    // The same credential should always give the same key pair. It does not always: a
+    // security key answers with a different secret depending on whether it verified the
+    // user, and browsers have had bugs here. So the hash of the public key is remembered
+    // for each credential (in this browser only), and a different one next time is shown
+    // to the user instead of being used silently.
+    //
+    // localStorage 'hk.publicKeyHashes' = { "<credential id, base64>": "<SHA-256 hex>" }
+
+    #storedKeyHashes() {
+        try {
+            const parsed = JSON.parse(localStorage.getItem('hk.publicKeyHashes') || '{}');
+            return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+        } catch {
+            return {};
+        }
+    }
+
+    #rememberKeyHash(credentialId, hash) {
+        const hashes = this.#storedKeyHashes();
+        hashes[credentialId] = hash;
+        localStorage.setItem('hk.publicKeyHashes', JSON.stringify(hashes));
+    }
+
+    // Forgets the stored credential id, and with it the key hash recorded for that credential.
+    #forgetStoredCredential() {
+        const credentialId = localStorage.getItem('hk.credentialId');
+        if (credentialId) {
+            const hashes = this.#storedKeyHashes();
+            delete hashes[credentialId];
+            if (Object.keys(hashes).length) localStorage.setItem('hk.publicKeyHashes', JSON.stringify(hashes));
+            else localStorage.removeItem('hk.publicKeyHashes');
+        }
+        localStorage.removeItem('hk.credentialId');
+    }
+
+    // Asks the user what to do when a credential gives a different public key than the
+    // one recorded for it. Resolves true to use the new key, false to cancel. Shows both
+    // fingerprints. Without the dialog (or Bootstrap) it answers false: never accept unseen.
+    confirmChangedKey(previousFingerprint, newFingerprint) {
+        const modalEl = document.getElementById('hkKeyChangedModal');
+        const acceptBtn = document.getElementById('hkKeyChangedAccept');
+        if (!modalEl || !acceptBtn || typeof bootstrap === 'undefined') return Promise.resolve(false);
+
+        const previousEl = document.getElementById('hkKeyChangedPrevious');
+        const newEl = document.getElementById('hkKeyChangedNew');
+        if (previousEl) previousEl.textContent = previousFingerprint;
+        if (newEl) newEl.textContent = newFingerprint;
+
+        return new Promise(resolve => {
+            const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+            let accepted = false;
+            const onAccept = () => { accepted = true; modal.hide(); };
+            const onHidden = () => {
+                acceptBtn.removeEventListener('click', onAccept);
+                modalEl.removeEventListener('hidden.bs.modal', onHidden);
+                resolve(accepted);
+            };
+            acceptBtn.addEventListener('click', onAccept);
+            modalEl.addEventListener('hidden.bs.modal', onHidden);
+            modal.show();
+        });
+    }
+
+    // Common post-setup: checks the public key against the one recorded for this
+    // credential, then marks initialized, caches the public key in sessionStorage, updates UI.
     async #finalizeSetup() {
+        const hash = await this.keyx.publicKeyHash(this.#publicKey);
+        const fingerprint = this.keyx.constructor.formatFingerprint(hash);
+        const credentialId = localStorage.getItem('hk.credentialId');
+        const recorded = credentialId ? this.#storedKeyHashes()[credentialId] : undefined;
+
+        if (recorded && recorded !== hash) {
+            const accepted = await this.confirmChangedKey(this.keyx.constructor.formatFingerprint(recorded), fingerprint);
+            if (!accepted) {
+                // Nothing is used and nothing is overwritten: the record still holds the previous key.
+                this.#privateKey = null;
+                this.#publicKey = null;
+                this.#initialized = false;
+                this.#updatePublicKeyDisplay(null);
+                this.#setStatus('error', this.i18n.hk_key_changed_cancelled || 'Activation cancelled. The new public key was not used.');
+                return false;
+            }
+        }
+        if (credentialId) this.#rememberKeyHash(credentialId, hash);
+
         this.#initialized = true;
         this.#prfSupported = true;
         localStorage.removeItem('hk.prfFailed'); // PRF working — clear any previous failure flag
         const pubKeyB64 = await this.getPublicKey();
         sessionStorage.setItem('hk.myPublicKey', pubKeyB64);
-        await this.#updatePublicKeyDisplay(pubKeyB64);
+        await this.#updatePublicKeyDisplay(pubKeyB64, fingerprint);
         this.#setStatus('active-prf', this.i18n.hk_detected_prf || '🔐 Hardware key active — stable keys enabled');
         return true;
     }
@@ -673,7 +683,7 @@ export class HardwareKeyModule {
     // Derives a deterministic P-256 ECDH key pair from 32-byte PRF output.
     // Uses JWK import (d + x + y) for cross-browser compatibility — WebKit rejects PKCS8
     // without an embedded public key, and JWK without x,y.  We compute (x,y) = d*G via
-    // our own minimal P-256 scalar multiplication above.
+    // the minimal P-256 scalar multiplication in p256.js.
     async #deriveKeyPairFromPRF(prfOutput) {
         // Normalize via HKDF to ensure well-distributed key material
         const hkdfBase = await this.crypto.subtle.importKey(
@@ -692,7 +702,7 @@ export class HardwareKeyModule {
         const dBytes = new Uint8Array(keyBits);
 
         // Compute public key point (x,y) = d*G — required for JWK import on all browsers
-        const { x, y } = HardwareKeyModule.#p256ScalarMul(dBytes);
+        const { x, y } = p256PublicPoint(dBytes);
 
         const b64u = bytes => btoa(String.fromCharCode(...bytes))
             .replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
@@ -712,21 +722,23 @@ export class HardwareKeyModule {
 
     // ── Payload parsing ───────────────────────────────────────────────────────
 
+    static #PAYLOAD_LABEL = /^CBHK1:/i;
+
+    // Reads a pasted CBHK1 string. Tolerates what copying and pasting does to it: a
+    // lowercased label, surrounding whitespace, missing "=" padding, line wrapping, and
+    // text added after the payload (see base64Candidates).
     #parsePayload(cbhk1String) {
-        if (!cbhk1String.startsWith('CBHK1:')) {
+        const text = String(cbhk1String).trim();
+        if (!HardwareKeyModule.#PAYLOAD_LABEL.test(text)) {
             throw new Error('hk_invalid_payload');
         }
-        try {
-            const json = atob(cbhk1String.slice(6));
-            const parsed = JSON.parse(json);
-            if (parsed.version !== 'CBHK1' || !parsed.senderPublicKey || !parsed.encrypted) {
-                throw new Error('hk_invalid_payload');
-            }
-            return parsed;
-        } catch (err) {
-            if (err.message === 'hk_invalid_payload') throw err;
-            throw new Error('hk_invalid_payload');
+        for (const candidate of base64Candidates(text.slice(6))) {
+            try {
+                const parsed = JSON.parse(base64ToBinaryString(candidate));
+                if (parsed.version === 'CBHK1' && parsed.senderPublicKey && parsed.encrypted) return parsed;
+            } catch { /* not this reading; try the next */ }
         }
+        throw new Error('hk_invalid_payload');
     }
 
     // ── UI helpers ────────────────────────────────────────────────────────────
@@ -749,10 +761,15 @@ export class HardwareKeyModule {
         }
     }
 
-    async #updatePublicKeyDisplay(pubKeyB64) {
+    async #updatePublicKeyDisplay(pubKeyB64, fingerprint = '') {
         const keyText = document.getElementById('hkMyKeyText');
         const keyContainer = document.getElementById('hkPublicKeyContainer');
         const getKeyContainer = document.getElementById('hkGetKeyContainer');
+        const fingerprintRow = document.getElementById('hkMyKeyFingerprint');
+        const fingerprintValue = document.getElementById('hkMyKeyFingerprintValue');
+
+        if (fingerprintValue) fingerprintValue.textContent = fingerprint;
+        if (fingerprintRow) fingerprintRow.classList.toggle('d-none', !fingerprint);
 
         if (!pubKeyB64) {
             if (keyContainer) keyContainer.style.display = 'none';
