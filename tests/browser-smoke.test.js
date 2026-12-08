@@ -365,6 +365,39 @@ test('Simple mode encrypts and decrypts through the page', { skip }, async () =>
     assertNoPageErrors('in Simple mode');
 });
 
+// Switching between Encrypt and Decrypt stops the QR scanner and the audio module, which
+// takes a moment. Run can be pressed before that finishes, and the result must survive
+// the end of the switch. Here the audio reset is held open until the result is in.
+test('a result that arrives while the mode switch is still finishing stays on screen', { skip }, async () => {
+    await chooseMode('standard');
+    await page.evaluate(`(() => {
+        const reset = app.audioTx.forceAudioModuleReset.bind(app.audioTx);
+        window.restoreAudioReset = () => { app.audioTx.forceAudioModuleReset = reset; };
+        app.audioTx.forceAudioModuleReset = async () => { await new Promise(go => { window.finishAudioReset = go; }); return reset(); };
+        window.switchDone = false;
+        app.setMode('encrypt').then(() => { window.switchDone = true; });
+        document.getElementById('key').value = ${JSON.stringify(KEY)};
+        document.getElementById('salt').value = ${JSON.stringify(SALT)};
+        document.getElementById('inputText').value = ${JSON.stringify(MESSAGE)};
+        document.getElementById('processButton').click();
+        return 1;
+    })()`);
+    const output = await page.waitFor(`document.getElementById('outputText').value`, 'the encryption to finish during the switch');
+    assert.match(output, /^CB2:/);
+    await page.evaluate(`window.finishAudioReset(); 1`);
+    await page.waitFor(`window.switchDone`, 'the mode switch to finish');
+    try {
+        assert.deepEqual(await page.evaluate(`({
+            output: document.getElementById('outputText').value,
+            outputShown: document.getElementById('outputTextContainer').style.display !== 'none',
+        })`), { output, outputShown: true });
+    } finally {
+        await page.evaluate(`window.finishAudioReset?.(); window.restoreAudioReset(); 1`);
+        await click('clearButton');
+    }
+    assertNoPageErrors('when Run is pressed during a mode switch');
+});
+
 // Adds a simulated USB security key that supports PRF. Chrome answers WebAuthn requests
 // from it instead of asking for a real one.
 let securityKeyId;
@@ -389,6 +422,58 @@ async function activateHkpm() {
     return page.waitFor(`document.getElementById('hkMyKeyText').dataset.fullKey`, 'the hardware key to activate');
 }
 
+// Logs each step of Run with a timestamp (console.debug, collected in page.log), so that a
+// stalled step can be told apart from one that never started. Test code only: it wraps the
+// app's public methods in the page; the app itself is unchanged.
+async function traceHkpmSteps() {
+    await page.evaluate(`(() => {
+        const t0 = performance.now();
+        const say = text => console.debug('[trace ' + ((performance.now() - t0) / 1000).toFixed(2) + 's] ' + text);
+        const wrap = (obj, name, label) => {
+            const original = obj[name].bind(obj);
+            obj[name] = async (...args) => {
+                say(label + ' start');
+                try { const result = await original(...args); say(label + ' done'); return result; }
+                catch (err) { say(label + ' threw ' + (err && (err.name + ': ' + err.message))); throw err; }
+            };
+        };
+        wrap(app, 'process', 'app.process');
+        wrap(app, 'setMode', 'app.setMode');
+        wrap(app.hardwareKey, 'process', 'hk.process');
+        wrap(app.hardwareKey, 'encryptMessage', 'hk.encryptMessage');
+        wrap(app.hardwareKey, 'decryptMessage', 'hk.decryptMessage');
+        wrap(navigator.credentials, 'get', 'credentials.get');
+        const clearSession = app.hardwareKey.clearSession.bind(app.hardwareKey);
+        app.hardwareKey.clearSession = (...args) => { say('hk.clearSession'); return clearSession(...args); };
+        const ui = app.uiModule, showMessage = ui.showMessage.bind(ui);
+        ui.showMessage = (message, type, ...rest) => { if (message) say('message (' + type + '): ' + message); return showMessage(message, type, ...rest); };
+        return 1;
+    })()`);
+}
+
+// What the page shows, for the error message when an HKPM step does not finish.
+async function stallReport() {
+    const state = await page.evaluate(`(() => {
+        const $ = id => document.getElementById(id);
+        return {
+            busy: app._busy, currentMode: app.currentMode, shownMode: app.shownMode,
+            encryptActive: $('encryptBtn').classList.contains('mode-button-active'),
+            decryptActive: $('decryptBtn').classList.contains('mode-button-active'),
+            runDisabled: $('processButton').disabled, runVisible: $('processButton').offsetParent !== null,
+            message: $('messageBox').textContent.trim(), messageClass: $('messageBox').className,
+            input: $('inputText').value.slice(0, 60), output: $('outputText').value.slice(0, 60),
+            recipient: $('hkRecipientKeyInput').value.slice(0, 30), activated: Boolean($('hkMyKeyText').dataset.fullKey),
+            hkStatus: $('hkStatusBar')?.textContent.trim(),
+            openModals: [...document.querySelectorAll('.modal.show')].map(modal => modal.id),
+            visibility: document.visibilityState, focused: document.hasFocus(),
+        };
+    })()`).catch(err => ({ couldNotRead: err.message }));
+    const credentials = await page.send('WebAuthn.getCredentials', { authenticatorId: securityKeyId })
+        .then(({ credentials }) => credentials.map(c => ({ signCount: c.signCount, resident: c.isResidentCredential })))
+        .catch(err => err.message);
+    return { state, credentials, log: page.log.slice(-40) };
+}
+
 // HKPM needs an authenticator. Chrome can simulate a security key that supports the PRF
 // extension, which exercises the real WebAuthn calls and the real key derivation.
 // The message is encrypted to the key's own public key so one simulated key is enough.
@@ -396,12 +481,24 @@ test('HKPM activates with a simulated security key, then encrypts and decrypts',
     await page.send('WebAuthn.enable');
     await plugInSecurityKey();
     const publicKey = await activateHkpm();
+    await traceHkpmSteps();
 
+    // If a step does not finish in time, keep watching for 30 more seconds (slow, or stuck?),
+    // then fail with what the page shows and the trace of the steps.
     const press = async (action, fill) => {
-        await page.evaluate(`document.getElementById(${JSON.stringify(action + 'Btn')}).click()`);
+        await page.evaluate(`console.debug('[test] press ${action}'); document.getElementById(${JSON.stringify(action + 'Btn')}).click()`);
         await page.waitFor(`document.getElementById(${JSON.stringify(action + 'Btn')}).classList.contains('mode-button-active')`, `${action} mode`);
-        await page.evaluate(`(() => { ${fill}; document.getElementById('outputText').value = ''; document.getElementById('processButton').click(); })()`);
-        return page.waitFor(`document.getElementById('outputText').value`, `HKPM ${action} to finish`);
+        await page.evaluate(`(() => { ${fill}; document.getElementById('outputText').value = ''; console.debug('[test] click Run'); document.getElementById('processButton').click(); })()`);
+        const output = `document.getElementById('outputText').value`;
+        try {
+            return await page.waitFor(output, `HKPM ${action} to finish`);
+        } catch (err) {
+            const timedOutAt = Date.now();
+            const late = await page.waitFor(output, 'a late result', 30000).catch(() => null);
+            const report = await stallReport();
+            report.afterTimeout = late ? `finished ${((Date.now() - timedOutAt) / 1000).toFixed(1)} s after the timeout` : 'still not finished 30 s after the timeout';
+            throw new Error(`${err.message}\n${JSON.stringify(report, null, 2)}`);
+        }
     };
     const payload = await press('encrypt', `
         document.getElementById('hkRecipientKeyInput').value = ${JSON.stringify(publicKey)};

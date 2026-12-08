@@ -124,6 +124,18 @@ export async function launchChrome(chromePath) {
     // Everything the page reports as an error: uncaught exceptions, console.error calls,
     // and browser-generated entries (CSP violations, failed requests).
     const errors = [];
+    // Every console message and exception, with the time it arrived, for reports when a test stalls.
+    const log = [];
+    const started = Date.now();
+    listeners.push(({ method, params }) => {
+        const at = `${((Date.now() - started) / 1000).toFixed(2)}s`;
+        if (method === 'Runtime.consoleAPICalled') {
+            log.push(`${at} console.${params.type}: ${params.args.map(arg => arg.value ?? arg.description ?? arg.type).join(' ')}`);
+        } else if (method === 'Runtime.exceptionThrown') {
+            log.push(`${at} exception: ${params.exceptionDetails.exception?.description || params.exceptionDetails.text}`);
+        }
+        if (log.length > 500) log.splice(0, log.length - 500);
+    });
     listeners.push(({ method, params }) => {
         if (method === 'Runtime.exceptionThrown') {
             errors.push(`exception: ${params.exceptionDetails.exception?.description || params.exceptionDetails.text}`);
@@ -169,5 +181,5 @@ export async function launchChrome(chromePath) {
         await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     };
 
-    return { send, evaluate, waitFor, goto, errors, close };
+    return { send, evaluate, waitFor, goto, errors, log, close };
 }
