@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.1
+
+### Fixed
+
+- Pressing Run straight after switching between Encrypt and Decrypt could lose the result: the switch finished stopping the QR scanner and audio afterwards and then emptied the output box, leaving the success message over an empty box. The switch now sets up the screen first and stops the scanner and audio last, without touching the form. The window was a few milliseconds on most devices; the automated browser test hit it on slow CI machines.
+
 ## v1.2
 
 v1.2 changes no message format. Copies of v1.1 read everything v1.2 writes, and v1.2 reads everything v1.0 and v1.1 wrote. (v1.0 has not been able to read Standard or Simple messages since v1.1 introduced `CB2:`; hardware-key messages and Key Exchange share strings still work with v1.0.)

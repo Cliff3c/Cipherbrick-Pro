@@ -1,5 +1,5 @@
 // service-worker.js (lite but robust)
-const VERSION = 'v51'; // bump on every release (v48 was v1.1; v49 and v50 existed only on the v1.2 branch)
+const VERSION = 'v52'; // bump on every release (v48 was v1.1, v51 v1.2; v49 and v50 existed only on the v1.2 branch)
 const CACHE_NAME = `cipherbrick-shell-${VERSION}`;
 const RUNTIME = `cipherbrick-runtime-${VERSION}`;
 
