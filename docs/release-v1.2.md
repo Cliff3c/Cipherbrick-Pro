@@ -158,6 +158,8 @@ Needs a Safari that contains the fix for WebKit bug 311099 (Safari Technology Pr
 
 ## 4. Screenshots that no longer match
 
+Updated on 2026-12-08 (service worker `v53`): `app-main.png`, `encrypt-filled.png`, `encrypt-done.png`, `qr-output.png` and `wizard-done.png` were captured again from the app in headless Chrome, at the same width and scale, with throwaway keys. The table below is the list as it stood at the v1.2 release.
+
 In `img/help/`; the first three are also used in the README.
 
 | Screenshot | Used in | Matches v1.2? |
@@ -203,9 +205,9 @@ In `img/help/`; the first three are also used in the README.
 v1.1 reads everything v1.2 writes, so going back loses no messages. Nothing v1.2 stores needs migrating back: the mode uses the same storage keys as v1.1, and the extra records v1.2 keeps (the hardware-key fingerprints) are ignored by v1.1.
 
 1. On `main`, revert the merge: `git revert -m 1 <merge commit>`.
-2. In the same commit, set `VERSION` in `service-worker.js` to a value never used before, such as `v53`. The service worker only replaces its cache when that value changes; without the bump, phones keep serving v1.2 from the cache.
+2. In the same commit, set `VERSION` in `service-worker.js` to a value never used before, such as `v54`. The service worker only replaces its cache when that value changes; without the bump, phones keep serving v1.2 from the cache.
 3. Push to `main`. Open copies show v1.2's "new version is ready" bar and switch to v1.1 when reloaded; others switch on their next visit.
 4. On GitHub, edit the `v1.2` release: mark it as a pre-release (or delete it) so that `v1.1` shows as the latest. Keep the tag.
 5. Nothing is needed on Google Play: the app shows the website.
-6. To release again later, raise `VERSION` once more (for example `v54`).
+6. To release again later, raise `VERSION` once more (for example `v55`).
 7. If the problem is a changed hardware-key public key, tell affected users not to hand out the new key: after the rollback their key gives the old one again. v1.2's record of their key stays in their browser and is harmless to v1.1; if they later return to v1.2 and see the "changed" warning, they should press Cancel.
