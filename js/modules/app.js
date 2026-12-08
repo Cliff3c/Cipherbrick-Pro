@@ -775,18 +775,12 @@ export class CipherBrickApp {
     }
 
     async setMode(mode) {
+        // Everything on screen is set before the first await below. Run can be pressed while
+        // the scanner and audio are still stopping, and nothing after that point may touch the
+        // form, or it would wipe a result that has arrived in the meantime.
         UIModule.clearForm(true, false, this.i18nStrings);
         this.currentMode = mode;
         this.hasProcessed = false;
-
-        // Stop QR modal scanner if running
-        if (this.qrModal && this.qrModal.stopQRModalScan) {
-            await this.qrModal.stopQRModalScan();
-        }
-
-        // Clear audio flag etc.
-        sessionStorage.removeItem('hasListenedForAudio');
-        await this.audioTx.forceAudioModuleReset();
 
         UIModule.updateModeUI(this.currentMode);
         UIModule.updateContextActions(this.currentMode, this.hasProcessed);
@@ -845,9 +839,14 @@ export class CipherBrickApp {
             if (before) before.style.display = 'none';
         }
 
-        // Clear output box
-        const out = document.getElementById('outputText');
-        if (out) out.value = '';
+        // Stop QR modal scanner if running
+        if (this.qrModal && this.qrModal.stopQRModalScan) {
+            await this.qrModal.stopQRModalScan();
+        }
+
+        // Clear audio flag etc.
+        sessionStorage.removeItem('hasListenedForAudio');
+        await this.audioTx.forceAudioModuleReset();
     }
 
     _closeSettingsModalSafely() {

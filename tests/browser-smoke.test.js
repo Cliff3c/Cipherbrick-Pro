@@ -365,6 +365,39 @@ test('Simple mode encrypts and decrypts through the page', { skip }, async () =>
     assertNoPageErrors('in Simple mode');
 });
 
+// Switching between Encrypt and Decrypt stops the QR scanner and the audio module, which
+// takes a moment. Run can be pressed before that finishes, and the result must survive
+// the end of the switch. Here the audio reset is held open until the result is in.
+test('a result that arrives while the mode switch is still finishing stays on screen', { skip }, async () => {
+    await chooseMode('standard');
+    await page.evaluate(`(() => {
+        const reset = app.audioTx.forceAudioModuleReset.bind(app.audioTx);
+        window.restoreAudioReset = () => { app.audioTx.forceAudioModuleReset = reset; };
+        app.audioTx.forceAudioModuleReset = async () => { await new Promise(go => { window.finishAudioReset = go; }); return reset(); };
+        window.switchDone = false;
+        app.setMode('encrypt').then(() => { window.switchDone = true; });
+        document.getElementById('key').value = ${JSON.stringify(KEY)};
+        document.getElementById('salt').value = ${JSON.stringify(SALT)};
+        document.getElementById('inputText').value = ${JSON.stringify(MESSAGE)};
+        document.getElementById('processButton').click();
+        return 1;
+    })()`);
+    const output = await page.waitFor(`document.getElementById('outputText').value`, 'the encryption to finish during the switch');
+    assert.match(output, /^CB2:/);
+    await page.evaluate(`window.finishAudioReset(); 1`);
+    await page.waitFor(`window.switchDone`, 'the mode switch to finish');
+    try {
+        assert.deepEqual(await page.evaluate(`({
+            output: document.getElementById('outputText').value,
+            outputShown: document.getElementById('outputTextContainer').style.display !== 'none',
+        })`), { output, outputShown: true });
+    } finally {
+        await page.evaluate(`window.finishAudioReset?.(); window.restoreAudioReset(); 1`);
+        await click('clearButton');
+    }
+    assertNoPageErrors('when Run is pressed during a mode switch');
+});
+
 // Adds a simulated USB security key that supports PRF. Chrome answers WebAuthn requests
 // from it instead of asking for a real one.
 let securityKeyId;
